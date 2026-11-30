@@ -60,13 +60,13 @@ dev = [
     "testcontainers[postgres]>=4.15.0",
     "python-semantic-release>=10.7.0",
     "pytest-asyncio>=1.5.0",
-    "commitizen>=4.19.4",
+    "commitizen>=4.20.1",
     "httpx2>=2.16.2",
     "pytest-timeout>=2.4.0",
     "pytest-xdist>=3.8.0",
     "tach>=0.35.3",
     "mutmut>=3.8.1",
-    "packaging>=26.3",
+    "packaging>=26.4",
 ]
 
 [tool.uv]
