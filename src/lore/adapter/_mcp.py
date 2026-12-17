@@ -78,7 +78,8 @@ def _build_auth(
         # Hardcoded: 'sub' is only guaranteed when 'openid' is requested.
         required_scopes=["openid"],
         verify_id_token=settings.auth.verify_id_token,
-        # Forwarded verbatim from OIDC_URL query (e.g. Google's `hd=` workspace restriction).
+        # Forwarded verbatim from OIDC_URL query (e.g. Google's `hd=`, a sign-in-page hint,
+        # not a restriction: access control is the IdP's).
         extra_authorize_params=settings.oidc.extra_authorize_params,
         # The wrap happens only on this branch: this guard is the one
         # "is OIDC on" decision, so the composition root never mirrors it

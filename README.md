@@ -85,7 +85,7 @@ docker run --rm \
 
 Oracle identity comes from the IdP `sub` claim. Without `OIDC_URL`, every request runs as the synthetic `_local` identity, correct for stdio and for HTTP behind a proxy that authenticates upstream.
 
-Query parameters on `OIDC_URL` (e.g. `?hd=example.com`) are forwarded verbatim to the upstream authorize endpoint.
+Query parameters on `OIDC_URL` (e.g. `?hd=example.com`) are forwarded verbatim to the IdP's authorize endpoint. They shape the sign-in page; they restrict nobody. `hd=example.com` preselects a Google Workspace domain, and Lore does not check the resulting token for it. Who may log in is decided at the IdP: restrict users or domains there (Google: an Internal client; Entra ID, Okta, Keycloak: tenant or app assignment).
 
 ### Reference deployment (Fly.io)
 
@@ -138,7 +138,7 @@ fly deploy
 A few Lore-specific notes:
 
 - **`FASTMCP_HOST = "0.0.0.0"` is the image default**, kept explicit here as declared topology. Images `0.2.0` and older inherit FastMCP's loopback default instead: drop the line on one of those and Fly's proxy can't reach the machine, so every request times out.
-- **`BASE_URL` and `OIDC_URL` are a validated pair**: Lore refuses to start with one but not the other. `BASE_URL` is the public origin the IdP redirects back to; `OIDC_URL` points at the IdP's discovery document with the client credentials in the userinfo. The query string rides through to the authorize endpoint: `hd=example.com` restricts sign-in to a single Google Workspace domain, and `access_type=offline&prompt=consent` makes Google issue a refresh token, without which sessions end when the access token expires no matter where OAuth state persists. Drop both variables to run behind a proxy that authenticates upstream: oracle identity then falls back to `_local`.
+- **`BASE_URL` and `OIDC_URL` are a validated pair**: Lore refuses to start with one but not the other. `BASE_URL` is the public origin the IdP redirects back to; `OIDC_URL` points at the IdP's discovery document with the client credentials in the userinfo. The query string rides through to the authorize endpoint: `hd=example.com` is a sign-in-page hint for a Google Workspace domain, not a restriction (restrict at the IdP), and `access_type=offline&prompt=consent` makes Google issue a refresh token, without which sessions end when the access token expires no matter where OAuth state persists. Drop both variables to run behind a proxy that authenticates upstream: oracle identity then falls back to `_local`.
 - **`OTEL_EXPORTER_OTLP_HEADERS` is percent-encoded.** The space in `Basic <token>` must be written `%20`; a literal space breaks the header parse.
 - **One machine, because SQLite is single-writer.** To scale horizontally, move to Postgres: point `DATABASE_URL` at a `postgresql://…` DSN (still a secret: it carries credentials) and drop the volume mount. Schema and vector space carry over untouched.
 - **Wire `GET /ready` to Fly's health checks** so a machine that can't reach its database is pulled from rotation rather than serving failures.
@@ -337,7 +337,7 @@ Changing `fulltext_config` on an existing database requires rebuilding the FTS i
 | Field | Type | Default | Description |
 |-------|------|---------|-------------|
 | `required` | bool | `false` | Refuse HTTP startup when no `OIDC_URL` is set: fail-fast for the open-path mistake |
-| `verify_id_token` | bool | `true` | Verify the OIDC id_token signature |
+| `verify_id_token` | bool | `true` | Which token is verified: the ID token when `true`, the access token when `false`. Signature checking is always on; the audience is checked on the ID token only |
 
 **`[limits]`**: character limits for pipeline payloads; all values > 0
 
