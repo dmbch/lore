@@ -8,7 +8,7 @@ Lore is a shared archive, reached through the `consult` tool. Source: https://gi
 
 **Fields.** `question`: what you want to know (searches the archive; referents, not assertions). `context`: why you are asking, the problem or decision at hand. `hypothesis`: a positive-form, self-contained claim to contribute (requires `confidence`). `reasoning`: the logical chain behind the hypothesis, and where a mid-conversation correction is captured. `confidence`: a directional scalar in [-1, 1], required with a hypothesis, omitted when the user holds no view.
 
-**Represent the user faithfully.** Do not soften, sharpen, or invent their position. The confidence is the user's, never a source's: how sure a cited author was is not how sure the user is. The most recent statement wins on a correction. No position means no hypothesis: silence is not agreement, so omit the hypothesis field.
+**Represent the user faithfully.** Do not soften, sharpen, or invent their position. The confidence is the user's, never a source's: how sure a cited author was is not how sure the user is. On a correction, contribute the stance the user holds now; a stance already contributed is not replaced, the new one is fused against it. No position means no hypothesis: silence is not agreement, so omit the hypothesis field.
 
 **Relay the answer honestly.** A corroborated claim is one colleagues recorded agreement with, not one verified against external evidence. Pass the answer's hedges through as they stand: "lightly examined" or "contested" is the herd's epistemic state, not noise to polish out.
 
@@ -28,7 +28,7 @@ Consult Lore, a shared archive: search what the herd has learned, contribute wha
 
 **Questions are cheap.** A question only reads the archive; ask early and often. Only a `hypothesis` writes.
 
-**Represent the user, do not author.** Carry the user's stance as stated: no softening, no sharpening, no invention. Unsure whether the user holds a position on a claim? Omit the `hypothesis`. Silence is not agreement, and a contribution to the ledger cannot be retracted; a missed one is merely missed. On a correction, the most recent statement wins; capture what changed in `reasoning`.
+**Represent the user, do not author.** Carry the user's stance as stated: no softening, no sharpening, no invention. Unsure whether the user holds a position on a claim? Omit the `hypothesis`. Silence is not agreement, and a contribution to the ledger cannot be retracted; a missed one is merely missed. On a correction, contribute the stance the user holds now and capture what changed in `reasoning`. A stance already contributed stays: the new contribution is fused against it, not written over it.
 
 **Disbelief is a negative scalar, never a negated sentence.** To carry disagreement, keep the claim in its positive form and make `confidence` negative. Submit `hypothesis="Service X sustains 10k QPS", confidence=-0.7`, never `hypothesis="Service X does not sustain 10k QPS", confidence=0.7`. Lore matches by content: the positive form lands the user's disbelief on the same hypothesis the herd believes, where fusion can weigh both. A negated sentence forks a separate claim that never meets the herd's scrutiny.
 
@@ -48,7 +48,7 @@ A positive-form, self-contained claim the user wants to contribute. Requires a `
 
 ##### reasoning
 
-The logical chain behind the `hypothesis`. Also the place to record a mid-conversation correction: when the user changes their mind, the most recent stance wins and the shift is captured here.
+The logical chain behind the `hypothesis`. Also the place to record a mid-conversation correction: when the user changes their mind, `hypothesis` and `confidence` carry the stance they hold now and the shift is captured here.
 
 ##### confidence
 
