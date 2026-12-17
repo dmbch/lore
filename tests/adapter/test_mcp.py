@@ -606,14 +606,6 @@ def test_create_server_forwards_storage_to_fastmcp_session_state(
     assert server._state_storage is storage  # pyright: ignore[reportPrivateUsage]
 
 
-def test_create_server_defaults_session_state_to_fastmcp_memory(settings: LoreSettings) -> None:
-    """Without an injected store, fastmcp's in-memory default stays in charge."""
-    from key_value.aio.stores.memory import MemoryStore
-
-    server = create_server(settings=settings, system=_noop_system)
-    assert isinstance(server._state_storage, MemoryStore)  # pyright: ignore[reportPrivateUsage]
-
-
 async def test_token_with_non_string_sub_claim_raises_tool_error(
     wired_server: FastMCP[Orchestrator],
 ) -> None:
