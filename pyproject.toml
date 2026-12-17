@@ -50,12 +50,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    # Capped below 9.2: pytest 9.2.0 silently breaks pytest-xdist 3.8.0's
-    # --dist loadgroup, which keeps the e2e knowledge arc on one worker
-    # (pytest-dev/pytest-xdist#1407). Lift once an xdist release carries the
-    # fix, together with the matching ignore in .github/dependabot.yml;
-    # tests/scripts/test_e2e_distribution.py confirms it.
-    "pytest>=9.1.1,<9.2",
+    "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
     "hypothesis>=6.170.17",
     "ruff>=0.17.6",
@@ -66,7 +61,11 @@ dev = [
     "commitizen>=4.19.4",
     "httpx2>=2.16.2",
     "pytest-timeout>=2.4.0",
-    "pytest-xdist>=3.8.0",
+    # Floor at 3.9.0: older releases silently drop --dist loadgroup under
+    # pytest 9.2 (pytest-dev/pytest-xdist#1407), which splits the e2e
+    # knowledge arc across workers. tests/scripts/test_e2e_distribution.py
+    # is the canary.
+    "pytest-xdist>=3.9.0",
     "tach>=0.35.3",
     "mutmut>=3.8.1",
     "packaging>=26.3",
