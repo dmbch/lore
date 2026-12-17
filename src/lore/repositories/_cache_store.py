@@ -22,14 +22,15 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 
 import structlog
-from key_value.aio._utils.managed_entry import ManagedEntry, load_from_json
-from key_value.aio.errors import DeserializationError
-from key_value.aio.stores.base import BaseStore
+from key_value.aio.stores.base import BaseStore, ManagedEntry
+from pydantic import JsonValue, TypeAdapter, ValidationError
 
 from lore.domain import StorageError
 from lore.repositories._protocols import RepositoryPool
 
 log = structlog.get_logger(__name__)
+
+_VALUE = TypeAdapter(dict[str, JsonValue])
 
 
 @dataclass
@@ -78,8 +79,8 @@ class LoreCacheStore(BaseStore):
         # an unparseable value column is the same corruption one layer up,
         # so it must not escape as the library's exception class.
         try:
-            value = load_from_json(json_str=entry.value)
-        except DeserializationError as e:
+            value = _VALUE.validate_json(entry.value)
+        except ValidationError as e:
             msg = f"corrupt _cache row for ({collection!r}, {key!r})"
             raise StorageError(msg) from e
         return ManagedEntry(

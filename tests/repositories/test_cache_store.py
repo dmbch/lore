@@ -16,8 +16,8 @@ from contextlib import AbstractAsyncContextManager, closing
 from pathlib import Path
 
 import pytest
-from key_value.aio._utils.managed_entry import ManagedEntry
 from key_value.aio.protocols.key_value import AsyncKeyValueProtocol
+from key_value.aio.stores.base import ManagedEntry
 
 from lore.domain import StorageError
 from lore.repositories import (
