@@ -22,12 +22,6 @@ updates:
     # scrutiny; a short patch window would invert the defense.
     cooldown:
       default-days: 5
-    ignore:
-      # Mirrors the py-key-value-aio cap in pyproject.toml: the proposal
-      # cannot resolve under it and only turns the run red. Remove with the
-      # cap.
-      - dependency-name: py-key-value-aio
-        versions: [">=0.5"]
     groups:
       production:
         dependency-type: production
