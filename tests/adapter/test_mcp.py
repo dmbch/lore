@@ -295,6 +295,10 @@ async def test_oracle_identity_does_not_outlive_its_tool_call(
     resource read, which no tool middleware guards. fastmcp's session-store
     default (24h TTL) would leak the identity here; this pins the
     ``serializable=False`` scoping contract across fastmcp upgrades.
+
+    The client is pinned to the legacy handshake: only there does one
+    session id span requests. On the 2026-07-28 protocol every request gets
+    its own, and this test would pass with the scoping removed.
     """
 
     async def probe_oracle_id() -> str:
@@ -304,7 +308,7 @@ async def test_oracle_identity_does_not_outlive_its_tool_call(
 
     fake_token = MagicMock()
     fake_token.claims = {"sub": "oracle-42"}
-    async with Client(wired_server) as client:
+    async with Client(wired_server, mode="legacy") as client:
         with patch("lore.adapter._middleware.get_access_token", return_value=fake_token):
             await client.call_tool("consult", {"question": "who am I?"})
         contents = await client.read_resource("state://oracle-id")

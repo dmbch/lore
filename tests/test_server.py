@@ -328,6 +328,47 @@ def test_server_factory_wires_session_state_into_repository_store(
     assert isinstance(state_storage, LoreCacheStore)
 
 
+async def test_server_factory_keeps_session_state_across_restarts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Session state written under one server process is read back by the
+    next one on the same database: it lives where the ledger lives, not in
+    process memory.
+    """
+    from fastmcp.server.dependencies import get_session
+    from fastmcp.server.sessions import create_session
+
+    from lore.orchestrator import Orchestrator
+    from lore.server import server
+
+    async def remember(value: str) -> str:
+        session_id = await create_session()
+        await (await get_session(session_id)).set("probe", value)
+        return session_id
+
+    async def recall(session_id: str) -> str:
+        return repr(await (await get_session(session_id)).get("probe"))
+
+    def restarted() -> FastMCP[Orchestrator]:
+        instance = server()
+        instance.tool(remember)
+        instance.tool(recall)
+        return instance
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "lore.toml").write_text(_COMPLETE_TOML.read_text())
+    env = {"DATABASE_URL": f"sqlite:///{tmp_path / 'test.db'}"}
+    # Telemetry is process-global and configures exactly once; a restart is
+    # a second factory call, so it is patched out here.
+    with patch.dict(os.environ, env, clear=True), patch("lore.server.configure_telemetry"):
+        async with Client(restarted()) as client:
+            session_id = (await client.call_tool("remember", {"value": "kept"})).data
+        async with Client(restarted()) as client:
+            recalled = await client.call_tool("recall", {"session_id": session_id})
+
+    assert recalled.data == "'kept'"
+
+
 def test_server_factory_emits_bootstrap_env_log_through_structlog(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
