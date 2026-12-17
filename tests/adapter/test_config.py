@@ -18,6 +18,20 @@ def test_auth_config_defaults() -> None:
     ac = AuthConfig()
     assert ac.required is False
     assert ac.verify_id_token is True
+    assert ac.client_registration_ttl == 30 * 86400
+
+
+def test_auth_config_parses_client_registration_ttl_duration() -> None:
+    assert (
+        AuthConfig.model_validate({"client_registration_ttl": "90d"}).client_registration_ttl
+        == 90 * 86400
+    )
+
+
+def test_auth_config_rejects_sub_second_client_registration_ttl() -> None:
+    """The OAuth proxy takes whole seconds: a TTL that truncates to zero is refused."""
+    with pytest.raises(ValidationError):
+        AuthConfig.model_validate({"client_registration_ttl": "0.5s"})
 
 
 # ---------------------------------------------------------------------------

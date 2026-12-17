@@ -338,6 +338,7 @@ Changing `fulltext_config` on an existing database requires rebuilding the FTS i
 |-------|------|---------|-------------|
 | `required` | bool | `false` | Refuse HTTP startup when no `OIDC_URL` is set: fail-fast for the open-path mistake |
 | `verify_id_token` | bool | `true` | Which token is verified: the ID token when `true`, the access token when `false`. Signature checking is always on; the audience is checked on the ID token only |
+| `client_registration_ttl` | duration | `"30d"` | How long a registered OAuth client is kept without getting tokens. Token exchange and refresh renew it; a client idle for longer registers again |
 
 **`[limits]`**: character limits for pipeline payloads; all values > 0
 

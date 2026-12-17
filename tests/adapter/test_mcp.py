@@ -543,6 +543,18 @@ def test_build_auth_forwards_verify_id_token_from_auth_section(
     assert mock_proxy.call_args.kwargs["verify_id_token"] is verify
 
 
+def test_build_auth_expires_abandoned_client_registrations(settings: LoreSettings) -> None:
+    """Registration is unauthenticated: without a lifetime every one is a permanent row."""
+    from lore.adapter._mcp import _build_auth  # pyright: ignore[reportPrivateUsage]
+
+    oidc_settings = _with_oidc(settings).model_copy(
+        update={"auth": settings.auth.model_copy(update={"client_registration_ttl": 3600.0})}
+    )
+    with patch("lore.adapter._mcp.OIDCProxy") as mock_proxy:
+        _build_auth(oidc_settings)
+    assert mock_proxy.call_args.kwargs["client_registration_ttl_seconds"] == 3600
+
+
 def test_build_auth_forwards_extra_authorize_params_from_settings(
     settings: LoreSettings,
 ) -> None:

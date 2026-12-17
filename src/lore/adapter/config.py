@@ -4,9 +4,11 @@ Owned by the adapter layer (Protocols-live-with-their-layer) and composed into
 ``LoreSettings`` by ``lore.config``.
 """
 
+from typing import Annotated
+
 from pydantic import Field, PositiveInt, SecretStr
 
-from lore._pydantic import ConfigModel
+from lore._pydantic import ConfigModel, Duration
 
 
 class OidcConfig(ConfigModel):
@@ -33,10 +35,18 @@ class AuthConfig(ConfigModel):
     the token the OIDC client verifies: the ID token when true, the access
     token when false. It does not switch verification off, but only the ID
     token's audience is checked.
+
+    ``client_registration_ttl`` is how long a dynamically registered OAuth
+    client is kept without getting tokens; every token exchange or refresh
+    renews it. Registration is unauthenticated, so without a lifetime each
+    one is a permanent ``_cache`` row. A client idle for longer registers
+    again. Duration string (``"30d"``) or bare seconds, at least one: the
+    OAuth proxy takes whole seconds.
     """
 
     required: bool = False
     verify_id_token: bool = True
+    client_registration_ttl: Annotated[Duration, Field(ge=1.0, allow_inf_nan=False)] = 2592000.0
 
 
 class ServerConfig(ConfigModel):
