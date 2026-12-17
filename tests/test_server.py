@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import pytest
 from fastmcp import Client, FastMCP
+from mcp.types import Tool
 from starlette.testclient import TestClient
 
 from lore.config import LoreSettings, load_settings
@@ -19,6 +20,20 @@ _COMPLETE_TOML = Path(__file__).parent / "fixtures" / "lore_complete.toml"
 # ``configure_telemetry()`` once-only guard would otherwise trip on the
 # second test in the run.
 pytestmark = pytest.mark.usefixtures("reset_telemetry")
+
+
+def _model_visible(tools: list[Tool]) -> list[str]:
+    """Names of the tools a host may show the model.
+
+    The MCP Apps spec leaves the filtering to the host: a tool whose
+    ``_meta.ui.visibility`` omits ``"model"`` is app-only, and a tool that
+    declares no visibility is visible to both.
+    """
+    return [
+        tool.name
+        for tool in tools
+        if "model" in (tool.meta or {}).get("ui", {}).get("visibility", ["model", "app"])
+    ]
 
 
 def _settings_for(db_path: Path) -> LoreSettings:
@@ -213,9 +228,10 @@ async def test_server_factory_builds_fastmcp_instance(
         assert isinstance(instance, FastMCP)
         async with Client(instance) as client:
             tools = await client.list_tools()
-        # The entire model-facing surface: app-scoped observatory tools stay
-        # invisible (IDEA.md's one-tool discipline, survived as two).
-        assert [tool.name for tool in tools] == ["consult", "observe"]
+        # The entire model-facing surface: app-scoped observatory tools
+        # declare themselves app-only (IDEA.md's one-tool discipline,
+        # survived as two).
+        assert _model_visible(tools) == ["consult", "observe"]
 
 
 async def test_server_factory_survives_sequential_client_sessions(
@@ -238,7 +254,7 @@ async def test_server_factory_survives_sequential_client_sessions(
         for _ in range(2):
             async with Client(instance) as client:
                 tools = await client.list_tools()
-            assert [tool.name for tool in tools] == ["consult", "observe"]
+            assert _model_visible(tools) == ["consult", "observe"]
 
 
 def test_server_factory_wires_ready_probe_to_pool_lifetime(

@@ -1,8 +1,8 @@
 """Observatory backend-tool tests: the app-scoped ``frontier`` tool.
 
 Two contracts:
-- ``frontier`` is a backend tool: the UI calls it, the model never sees it in
-  ``list_tools``. Registration is real; visibility is app-only.
+- ``frontier`` is a backend tool: the UI calls it, and it declares app-only
+  visibility so a host keeps it out of the model's tool list.
 - Tool bodies carry no error handling of their own: an unhandled exception
   rides to fastmcp's dispatch, where ``mask_error_details=True`` collapses it
   to the uniform client message and logs the full diagnostic natively.
@@ -45,16 +45,14 @@ def _ctx_with(orchestrator: object) -> MagicMock:
     return ctx
 
 
-async def test_frontier_tool_is_registered_but_not_model_visible() -> None:
+async def test_frontier_tool_declares_app_only_visibility() -> None:
     app = build_observatory(description=_DESCRIPTION)
-    server: FastMCP[object] = FastMCP("test")
-    server.add_provider(app)
 
-    model_tools = [t.name for t in await server.list_tools()]
-    app_tools = [t.name for t in await app._list_tools()]  # pyright: ignore[reportPrivateUsage]
+    tools = await app._list_tools()  # pyright: ignore[reportPrivateUsage]
+    frontier = next(t for t in tools if t.name == "frontier")
 
-    assert "frontier" not in model_tools
-    assert "frontier" in app_tools
+    assert frontier.meta is not None
+    assert frontier.meta["ui"]["visibility"] == ["app"]
 
 
 async def test_frontier_tool_returns_entries() -> None:
