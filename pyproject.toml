@@ -36,6 +36,9 @@ dependencies = [
     # app visibility, all of which the adapter relies on, so crossing one is
     # a migration, not a lock refresh.
     "fastmcp[apps]>=4.2.10,<5",
+    # Unversioned on purpose: the adapter imports mcp.types only for fastmcp's
+    # own signatures, so fastmcp's constraint picks the version.
+    "mcp",
     # Direct dependency (fastmcp already ships it transitively): LoreCacheStore
     # subclasses its BaseStore, and the encryption extra provides the Fernet
     # wrapper for OAuth state at rest. Capped below 0.5: the store imports
