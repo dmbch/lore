@@ -147,6 +147,15 @@ async def test_observe_description_comes_from_contract(
     assert observe.description == contract.tools.observe.description
 
 
+async def test_frontier_backend_description_comes_from_contract(
+    server: FastMCP[Orchestrator], settings: LoreSettings
+) -> None:
+    """The app-only backend is on the wire too, so its prose is contract-owned."""
+    contract = load_server_contract(settings.prompts.contract)
+    frontier = next(t for t in await _list_tools(server) if t.name == "_observe_frontier")
+    assert frontier.description == contract.tools.observe_frontier.description
+
+
 async def test_mcp_serves_consult_prompt(
     server: FastMCP[Orchestrator], settings: LoreSettings
 ) -> None:

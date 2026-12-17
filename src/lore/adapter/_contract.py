@@ -3,10 +3,11 @@
 Parsed from a sectioned markdown file (``prompts/contract.md``) whose headings
 mirror MCP's object model: a ``#`` server holds a ``## tools`` collection of
 ``###`` tools. The ``consult`` tool holds a ``#### description`` and a ``####
-fields`` collection of ``#####`` fields; the ``observe`` UI tool holds a
-``#### description`` alone. Heading titles are these models' field names, so the
-section mapping validates straight in. The shape is fixed (two tools, ``consult``
-with exactly five fields and ``observe`` with a description alone), so it is
+fields`` collection of ``#####`` fields; the ``observe`` UI tool and its
+``_observe_frontier`` backend hold a ``#### description`` alone. Heading titles
+are the tools' wire names and these models' field names or aliases, so the
+section mapping validates straight in. The shape is fixed (``consult`` with
+exactly five fields, the other two with a description alone), so it is
 spelled out as types rather than re-checked at runtime: ``extra="forbid"`` plus
 required fields makes a drifted or malformed contract fail loud at server
 construction.
@@ -18,6 +19,8 @@ consumer holds the typed root and reaches its parts by attribute, e.g.
 
 from collections.abc import Mapping
 from pathlib import Path
+
+from pydantic import Field
 
 from lore._pydantic import ConfigModel
 from lore.prompts import load_contract
@@ -43,17 +46,21 @@ class _ConsultTool(ConfigModel):
     fields: _ConsultFields
 
 
-class _ObserveTool(ConfigModel):
-    """The observe UI tool's client-facing docs: a description, no params."""
+class _DescribedTool(ConfigModel):
+    """Client-facing docs of a parameterless tool: a description alone."""
 
     description: str
 
 
 class _Tools(ConfigModel):
-    """The server's tool set: consult (the write path) and observe (the UI)."""
+    """The server's tool set: consult (the write path), observe (the UI), and
+    the UI's app-only frontier backend.
+    """
 
     consult: _ConsultTool
-    observe: _ObserveTool
+    observe: _DescribedTool
+    # Aliased: a leading underscore cannot name a pydantic field.
+    observe_frontier: _DescribedTool = Field(alias="_observe_frontier")
 
 
 class ServerContract(ConfigModel):
