@@ -117,8 +117,8 @@ def create_server(
     operational state, composed by the composition root under the same
     inversion as ``health_probe``. The adapter assigns it to both fastmcp
     slots, collections keeping the lanes isolated: bare as the
-    ``session_state_store`` (``ctx.get_state`` / ``set_state``:
-    operational app state, not credentials, serving every topology), and
+    ``session_state_store`` (the session API and ``ctx.get_state`` /
+    ``set_state``: operational app state, not credentials, serving every topology), and
     Fernet-wrapped into OIDC auth's ``client_storage`` (client
     registrations, upstream tokens), keyed off the adapter's own OIDC
     settings, so no key derivation is spent on a server without auth and

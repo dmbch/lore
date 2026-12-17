@@ -1,10 +1,11 @@
 """Observatory tools: the app-scoped backend behind the ``observe`` entry point.
 
 ``frontier`` is a backend tool (``visibility=["app"]``): the UI calls it via
-CallTool, the model never sees it. Error posture is fastmcp's own: the server
-runs with ``mask_error_details=True``, so an unhandled exception is logged in
-full natively and reaches the client as the uniform masked message. No auth
-reads here: a read path consumes no oracle identity.
+CallTool, and a host keeps it out of the model's tool list. Error posture is
+fastmcp's own: the server runs with ``mask_error_details=True``, so an
+unhandled exception is logged in full natively and reaches the client as the
+uniform masked message. No auth reads here: a read path consumes no oracle
+identity.
 
 Presentation stays out of this file. ``render.py`` owns the prefab Component,
 keeping the tool thin and orchestrator-facing.
