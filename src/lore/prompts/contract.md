@@ -65,3 +65,9 @@ Required with a `hypothesis`. Err toward center: overconfidence corrupts fusion 
 #### description
 
 Show the herd's uncertainty frontier: the most recent hypotheses, ranked by how little the herd has established about each. Call this when the user asks what to explore, re-attest, or adjudicate next. The result renders as a table in clients that support it; in a text-only client, relay the frontier in prose rather than assuming the user can see it.
+
+### _observe_frontier
+
+#### description
+
+Internal data backend for the `observe` view; its UI calls this. Not for direct use. To show the frontier, call `observe`.

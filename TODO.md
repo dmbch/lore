@@ -37,7 +37,7 @@ Behaviors that are specified and pinned by nothing:
 ## Observatory: split the frontier by cause
 
 The spike shipped one entry tool (`observe`), one app-scoped backend tool
-(`frontier`), and one table. The epistemics are otherwise invisible: the
+(`_observe_frontier`), and one table. The epistemics are otherwise invisible: the
 oracle sees one answer string.
 
 **Next.** Split the frontier into unexplored (low maturity), stale (decay
