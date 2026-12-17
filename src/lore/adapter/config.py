@@ -29,8 +29,10 @@ class LimitsConfig(ConfigModel):
 
 class AuthConfig(ConfigModel):
     """Authentication policy. ``required`` is the operator-controlled fail-fast:
-    when true, bootstrap refuses to start without OIDC. ``verify_id_token`` toggles
-    ID-token signature verification on the OIDC client.
+    when true, bootstrap refuses to start without OIDC. ``verify_id_token`` selects
+    the token the OIDC client verifies: the ID token when true, the access
+    token when false. It does not switch verification off, but only the ID
+    token's audience is checked.
     """
 
     required: bool = False
