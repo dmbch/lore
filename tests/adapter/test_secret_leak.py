@@ -162,7 +162,7 @@ def test_oidc_client_secret_does_not_leak_to_logs_or_spans(
     control_attributes = [
         value
         for span in finished_spans
-        for value in (span.attributes or {}).values()
+        for value in span.attributes.values()
         if str(value) == _CONTROL_MARKER
     ]
     assert control_attributes, (
@@ -170,8 +170,6 @@ def test_oidc_client_secret_does_not_leak_to_logs_or_spans(
         " so the attribute scan below would pass on any secret"
     )
     for span in finished_spans:
-        if span.attributes is None:
-            continue
         for key, value in span.attributes.items():
             rendered = str(value)
             assert _SENTINEL_SECRET not in rendered, (
