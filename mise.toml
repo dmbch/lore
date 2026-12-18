@@ -1,6 +1,6 @@
 [tools]
 # Must satisfy required-version in pyproject.toml [tool.uv]; bump together.
-uv = "0.13.9"
+uv = "0.13.17"
 
 [env]
 DATABASE_URL = "sqlite:///lore.db"
