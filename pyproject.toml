@@ -23,7 +23,7 @@ dependencies = [
     "opentelemetry-instrumentation-psycopg>=0.66b2",
     "litellm>=1.113.4",
     # SOCKS extra so HTTPS_PROXY=socks5://... works under the Claude sandbox (no direct import).
-    "httpx[socks]>=0.28.1",
+    "httpx[socks]>=0.29.0",
     # No [litellm] extra: litellm is a direct dependency above, and the extra
     # only adds instructor's litellm cap (<=1.83.7 as of 1.15.4), which pinned
     # the whole stack behind seven proxy-only security advisories. Those stay
