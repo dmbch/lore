@@ -121,23 +121,6 @@ class SearchResult(DataModel):
 # --- Observe stage ---
 
 
-class FrontierEntry(DataModel):
-    """One uncertainty-frontier row: a hypothesis with its current epistemic snapshot.
-
-    ``c_herd`` is the projected herd consensus scalar in ``[-1, 1]``;
-    ``uncertainty`` is the projected uncertainty in ``[0, 1]``.
-    ``last_attested`` is the UTC calendar date of the newest attestation,
-    ``None`` when the hypothesis has never been attested.
-    """
-
-    id: str
-    content: str
-    c_herd: SignedUnitInterval
-    uncertainty: UnitInterval
-    oracle_count: NonNegativeInt
-    last_attested: date | None
-
-
 class ClaimRow(DataModel):
     """One row of the claim list: a hypothesis with its current epistemic snapshot.
 

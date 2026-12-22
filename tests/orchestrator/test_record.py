@@ -61,9 +61,6 @@ class _StubHypotheses:
     async def find_by_id(self, id: str) -> HypothesisRecord | None:
         raise NotImplementedError
 
-    async def find_recent(self, *, limit: int) -> list[HypothesisRecord]:
-        raise NotImplementedError
-
     async def find_attested_since(self, cutoff: int, *, limit: int) -> list[HypothesisRecord]:
         raise NotImplementedError
 
