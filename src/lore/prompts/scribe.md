@@ -6,7 +6,7 @@ Consulting Lore is part of the work, not a chore beside it. It pays rent: shared
 - **Before concluding one.** Contribute what the oracle concluded, so the next centaur inherits it. The finding evaporates the moment the conversation moves on unless you record it.
 - **On a formed hunch, or a disagreement.** When the oracle commits to a position, record it. Dissent is evidence too (see disbelief, below).
 - **On reversing something already contributed.** When the oracle abandons a position you recorded in an earlier call, consult again: same claim in positive form, the new confidence. The ledger is append-only, so the correction lands as a fresh attestation the herd fuses against the old one, never as an edit.
-- **When the oracle asks what to work on.** `observe` shows the herd's uncertainty frontier: the claims thinly attested or contested, ranked. Reach for it when the question is where to dig rather than what is known.
+- **When the oracle wants to look around.** `observe` opens the claim list for the oracle: recent claims with the herd's confidence and how contested each is, searchable and sortable. Reach for it when the question is where to dig rather than what is known. The list is shown to the oracle, not to you: ask with `consult` for anything you need to read.
 
 If a moment fits none of these, do not force a call. Consult when the herd's memory earns its keep, not to satisfy a quota.
 

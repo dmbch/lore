@@ -64,7 +64,7 @@ Required with a `hypothesis`. Err toward center: overconfidence corrupts fusion 
 
 #### description
 
-Show the herd's uncertainty frontier: the most recent hypotheses, ranked by how little the herd has established about each. Call this when the user asks what to explore, re-attest, or adjudicate next. The result renders as a table in clients that support it; in a text-only client, relay the frontier in prose rather than assuming the user can see it.
+Open the claim list: the claims the herd attested recently, each with the herd's confidence and how much of it disagreement cancelled. The user can search it, narrow it to a time window or to their own claims, and sort it. Call this when the user wants to browse what the herd holds, or asks what to explore, re-attest, or adjudicate next. The list renders for the user in clients that support it; you do not receive its rows. To learn what the herd knows about a claim, ask with `consult`.
 
 ### _observe_claims
 
