@@ -124,7 +124,7 @@ class TestSqliteTransactionErrors:
         await sqlite_pool._conn.close()  # pyright: ignore[reportPrivateUsage]
         with pytest.raises(StorageError):
             async with p.transaction():
-                pass  # pragma: no cover
+                pass
         await p.close()
 
     async def test_commit_failure_wraps_as_storage_error(self, sqlite_dsn_session: str) -> None:
@@ -198,7 +198,7 @@ class TestPostgresTransactionErrors:
             pytest.raises(StorageError, match="connection broken"),
         ):
             async with p.transaction():
-                pass  # pragma: no cover
+                pass
         await p.close()
 
     async def test_rollback_failure_preserves_original_exception(self, pg_dsn: str) -> None:
@@ -316,7 +316,7 @@ class TestMakeProbe:
         @asynccontextmanager
         async def _slow_session() -> AsyncGenerator[None]:
             await asyncio.sleep(10)
-            yield  # pragma: no cover
+            yield
 
         fake_pool = MagicMock()
         fake_pool.session = _slow_session

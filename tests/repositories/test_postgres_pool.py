@@ -39,7 +39,7 @@ class TestPostgresPoolSession:
             async with pool.session() as _repos:
                 with pytest.raises(StorageError):
                     async with pool.session() as _repos2:
-                        pass  # pragma: no cover
+                        pass
         finally:
             await pool.close()
 
@@ -66,7 +66,7 @@ class TestPostgresPoolSession:
                 pytest.raises(StorageError, match="connection reset"),
             ):
                 async with pool.session() as _repos:
-                    pass  # pragma: no cover
+                    pass
         finally:
             await pool.close()
 

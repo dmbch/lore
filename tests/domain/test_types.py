@@ -29,7 +29,7 @@ def _valid_snapshot(**overrides: object) -> TrustSignal:
         "n_oracle_prior": 0,
     }
     defaults.update(overrides)
-    return TrustSignal(**defaults)  # pyright: ignore[reportArgumentType]
+    return TrustSignal(**defaults)  # pyright: ignore[reportArgumentType] - overrides are untyped so a test can pass an invalid value
 
 
 class TestTrustSignalValidation:
@@ -81,7 +81,7 @@ class TestTrustSignalImmutability:
     def test_is_frozen(self) -> None:
         s = _valid_snapshot()
         with pytest.raises(ValidationError, match="frozen"):
-            s.c_oracle_raw = 0.9  # pyright: ignore[reportAttributeAccessIssue]
+            s.c_oracle_raw = 0.9  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
 
 class TestTrustSignalModelConstruct:
@@ -229,7 +229,7 @@ class TestConsultLoreRequest:
     def test_is_frozen(self) -> None:
         r = ConsultLoreRequest(question="q")
         with pytest.raises(ValidationError, match="frozen"):
-            r.question = "changed"  # pyright: ignore[reportAttributeAccessIssue]
+            r.question = "changed"  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
     def test_confidence_at_negative_one_accepted(self) -> None:
         r = ConsultLoreRequest(question="q", hypothesis="h", confidence=-1.0)
@@ -258,7 +258,7 @@ class TestConsultLoreResponse:
     def test_is_frozen(self) -> None:
         r = ConsultLoreResponse(answer="text")
         with pytest.raises(ValidationError, match="frozen"):
-            r.answer = "changed"  # pyright: ignore[reportAttributeAccessIssue]
+            r.answer = "changed"  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
     def test_accepts_answer(self) -> None:
         r = ConsultLoreResponse(answer="The herd believes X.")
@@ -285,7 +285,7 @@ class TestInterpreterInput:
     def test_is_frozen(self) -> None:
         i = InterpreterInput(today=date(2026, 7, 3))
         with pytest.raises(ValidationError, match="frozen"):
-            i.question = "changed"  # pyright: ignore[reportAttributeAccessIssue]
+            i.question = "changed"  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
 
 class TestInterpreterOutput:
@@ -299,7 +299,7 @@ class TestInterpreterOutput:
     def test_is_frozen(self) -> None:
         o = InterpreterOutput()
         with pytest.raises(ValidationError, match="frozen"):
-            o.keywords = ["changed"]  # pyright: ignore[reportAttributeAccessIssue]
+            o.keywords = ["changed"]  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
     def test_accepts_populated_fields(self) -> None:
         o = InterpreterOutput(
@@ -328,7 +328,7 @@ def _valid_search_result(**overrides: object) -> SearchResult:
         "proximity": 0.8,
     }
     defaults.update(overrides)
-    return SearchResult(**defaults)  # pyright: ignore[reportArgumentType]
+    return SearchResult(**defaults)  # pyright: ignore[reportArgumentType] - overrides are untyped so a test can pass an invalid value
 
 
 class TestSearchResult:
@@ -347,7 +347,7 @@ class TestSearchResult:
     def test_is_frozen(self) -> None:
         s = _valid_search_result()
         with pytest.raises(ValidationError, match="frozen"):
-            s.c_herd = 0.9  # pyright: ignore[reportAttributeAccessIssue]
+            s.c_herd = 0.9  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
     def test_c_herd_validated_in_range(self) -> None:
         with pytest.raises(ValueError, match="c_herd"):
@@ -442,7 +442,7 @@ class TestArchivistInput:
     def test_archivist_input_is_frozen(self) -> None:
         a = ArchivistInput(retrieved=[], today=date(2026, 7, 3))
         with pytest.raises(ValidationError, match="frozen"):
-            a.question = "changed"  # pyright: ignore[reportAttributeAccessIssue]
+            a.question = "changed"  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
 
 class TestResolution:
@@ -513,7 +513,7 @@ class TestResolution:
     def test_is_frozen(self) -> None:
         r = Resolution(corroborates="abc")
         with pytest.raises(ValidationError, match="frozen"):
-            r.corroborates = "changed"  # pyright: ignore[reportAttributeAccessIssue]
+            r.corroborates = "changed"  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
 
 class TestArchivistOutput:
@@ -532,7 +532,7 @@ class TestArchivistOutput:
     def test_archivist_output_is_frozen(self) -> None:
         o = ArchivistOutput(reasoning="test reasoning", answer="a")
         with pytest.raises(ValidationError, match="frozen"):
-            o.answer = "changed"  # pyright: ignore[reportAttributeAccessIssue]
+            o.answer = "changed"  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
     # --- notes channel ---
 
@@ -669,7 +669,7 @@ def _valid_context(**overrides: object) -> WriteContext:
         "t_now": 2_000_000_000,
     }
     defaults.update(overrides)
-    return WriteContext(**defaults)  # pyright: ignore[reportArgumentType]
+    return WriteContext(**defaults)  # pyright: ignore[reportArgumentType] - overrides are untyped so a test can pass an invalid value
 
 
 class TestWriteContextValidation:
@@ -716,7 +716,7 @@ class TestWriteContextImmutability:
     def test_is_frozen(self) -> None:
         c = _valid_context()
         with pytest.raises(ValidationError, match="frozen"):
-            c.oracle_id = "other"  # pyright: ignore[reportAttributeAccessIssue]
+            c.oracle_id = "other"  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
 
 # --- Observe stage ---

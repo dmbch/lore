@@ -143,7 +143,7 @@ class TestPropertyBased:
     def test_opinion_is_immutable(self) -> None:
         opinion = Opinion(b=0.5, d=0.3, u=0.2)
         with pytest.raises(AttributeError):
-            opinion.b = 0.9  # pyright: ignore[reportAttributeAccessIssue]
+            opinion.b = 0.9  # pyright: ignore[reportAttributeAccessIssue] - assigning to an immutable opinion is the behavior under test
 
     @given(opinion=opinion_strategy)
     def test_projected_probability_in_unit_interval(self, opinion: Opinion) -> None:

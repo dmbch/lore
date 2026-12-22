@@ -72,8 +72,8 @@ class StubEmbedder:
 class StubCompletion:
     """Fixed-response completion stub. Satisfies Completer Protocol shape.
 
-    Returns the pre-set output regardless of response_model. The orchestrator
-    always passes the correct model type: the stub trusts this for testing.
+    Returns the pre-set output, which must be of the model the caller asks
+    for: a test that wires the wrong stub fails here, not downstream.
     """
 
     def __init__(self, output: BaseModel) -> None:
@@ -82,7 +82,8 @@ class StubCompletion:
 
     async def complete[T: BaseModel](self, *, response_model: type[T], system: str, user: str) -> T:
         self.calls.append((system, user))
-        return self._output  # pyright: ignore[reportReturnType]
+        assert isinstance(self._output, response_model)
+        return self._output
 
 
 # ---------------------------------------------------------------------------

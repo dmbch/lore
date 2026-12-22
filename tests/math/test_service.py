@@ -393,7 +393,7 @@ def test_prepare_attestation_rejects_negative_n_oracle_prior() -> None:
 def test_oracle_alignment_snapshot_requires_n_oracle_prior() -> None:
     """n_oracle_prior is required for adaptive w computation."""
     with pytest.raises(ValidationError):
-        TrustSignal(  # pyright: ignore[reportCallIssue]
+        TrustSignal(  # pyright: ignore[reportCallIssue] - omitting the required field is the behavior under test
             hypothesis_id="h1", c_oracle_raw=0.5, timestamp=100, c_herd_prior=0.0
         )
 

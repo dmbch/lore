@@ -16,7 +16,7 @@ def _epistemics(attestation_half_life: str | float) -> EpistemicsConfig:
     Lets the duration-grammar tests below read as a single moving part.
     """
     return EpistemicsConfig(
-        attestation_half_life=attestation_half_life,  # pyright: ignore[reportArgumentType]
+        attestation_half_life=attestation_half_life,  # pyright: ignore[reportArgumentType] - the field's validator accepts a duration string; the annotation names the parsed type
         trust_half_life=_90_DAYS,
         maturity_k=1.0,
     )
@@ -62,8 +62,8 @@ def test_half_life_nonpositive_raises(bad: float) -> None:
 
 def test_both_half_lives_parse_independently() -> None:
     ec = EpistemicsConfig(
-        attestation_half_life="90d",  # pyright: ignore[reportArgumentType]
-        trust_half_life="45d",  # pyright: ignore[reportArgumentType]
+        attestation_half_life="90d",  # pyright: ignore[reportArgumentType] - the field's validator accepts a duration string; the annotation names the parsed type
+        trust_half_life="45d",  # pyright: ignore[reportArgumentType] - the field's validator accepts a duration string; the annotation names the parsed type
         maturity_k=1.0,
     )
     assert ec.attestation_half_life == _90_DAYS
@@ -142,7 +142,7 @@ def test_accepts_explicit_transfer_threshold() -> None:
 def test_epistemics_is_frozen() -> None:
     ec = _epistemics(_90_DAYS)
     with pytest.raises(ValidationError, match="frozen"):
-        ec.attestation_half_life = 1.0  # pyright: ignore[reportAttributeAccessIssue]
+        ec.attestation_half_life = 1.0  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
 
 def test_epistemics_rejects_unknown_key() -> None:
@@ -151,5 +151,5 @@ def test_epistemics_rejects_unknown_key() -> None:
             attestation_half_life=_90_DAYS,
             trust_half_life=_90_DAYS,
             maturity_k=1.0,
-            alignment_weight=0.5,  # pyright: ignore[reportCallIssue]
+            alignment_weight=0.5,  # pyright: ignore[reportCallIssue] - the unknown key is the behavior under test
         )
