@@ -16,12 +16,12 @@ dependencies = [
     "psycopg-pool>=3.3.4",
     "pgvector>=0.5.1",
     "structlog>=26.1.0",
-    "opentelemetry-api>=1.46.1",
+    "opentelemetry-api>=1.46.2",
     "opentelemetry-sdk>=1.45.2",
     "opentelemetry-distro>=0.66b2",
-    "opentelemetry-exporter-otlp>=1.45.2",
+    "opentelemetry-exporter-otlp>=1.46.2",
     "opentelemetry-instrumentation-psycopg>=0.66b2",
-    "litellm>=1.113.4",
+    "litellm>=1.114.0",
     # SOCKS extra so HTTPS_PROXY=socks5://... works under the Claude sandbox (no direct import).
     "httpx[socks]>=0.29.0",
     # No [litellm] extra: litellm is a direct dependency above, and the extra
