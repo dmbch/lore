@@ -5,6 +5,7 @@ module imports nothing but ``lore._pydantic``, layer zero beneath every layer.
 """
 
 from datetime import date
+from enum import StrEnum
 from typing import NamedTuple, Self
 
 from pydantic import Field, NonNegativeInt, field_validator, model_validator
@@ -135,6 +136,51 @@ class FrontierEntry(DataModel):
     uncertainty: UnitInterval
     oracle_count: NonNegativeInt
     last_attested: date | None
+
+
+class ClaimRow(DataModel):
+    """One row of the claim list: a hypothesis with its current epistemic snapshot.
+
+    ``contested`` is the mass of the herd's opinion that disagreement
+    cancelled, in ``[0, 1]``: 0.0 for a one-sided ledger. ``mine`` says the
+    viewer attested the claim. ``last_attested`` is the UTC calendar date of
+    the newest attestation: the list holds attested claims only.
+    """
+
+    id: str
+    content: str
+    c_herd: SignedUnitInterval
+    contested: UnitInterval
+    oracle_count: NonNegativeInt
+    last_attested: date
+    mine: bool
+
+
+class ClaimWindow(StrEnum):
+    """How far back the claim list looks for a claim's newest attestation.
+
+    ``HALF_LIFE`` is one configured attestation half-life; ``ALL`` has no cutoff.
+    """
+
+    DAY = "day"
+    WEEK = "week"
+    MONTH = "month"
+    HALF_LIFE = "half_life"
+    ALL = "all"
+
+
+class ClaimList(DataModel):
+    """The claim list for one request.
+
+    ``since`` and ``query`` echo the request that was answered, so the UI can
+    drop an answer to a request it has since replaced. ``capped`` says the
+    window held more claims than the limit returned.
+    """
+
+    since: ClaimWindow
+    query: str
+    rows: list[ClaimRow]
+    capped: bool
 
 
 # --- Reason stage ---
