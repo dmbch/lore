@@ -27,14 +27,10 @@ from fastmcp.apps import FastMCPApp
 from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.tools import ToolResult
-from prefab_ui.components import DataTable
 
 from lore.adapter._mcp import create_server
 from lore.adapter._observatory import build_observatory
-from lore.adapter._observatory.tools import (
-    _frontier,  # pyright: ignore[reportPrivateUsage]
-    _observe,  # pyright: ignore[reportPrivateUsage]
-)
+from lore.adapter._observatory.tools import _frontier  # pyright: ignore[reportPrivateUsage]
 from lore.config import LoreSettings, load_settings
 from lore.domain import ClaimList, ClaimRow, ClaimWindow, FrontierEntry, StorageError
 from lore.orchestrator import Orchestrator
@@ -71,6 +67,18 @@ def _entry(content: str = "a claim") -> FrontierEntry:
         uncertainty=1.0,
         oracle_count=0,
         last_attested=None,
+    )
+
+
+def _row(content: str) -> ClaimRow:
+    return ClaimRow(
+        id="aaa00001-e29b-41d4-a716-446655440000",
+        content=content,
+        c_herd=0.5,
+        contested=0.25,
+        oracle_count=2,
+        last_attested=date(2026, 12, 1),
+        mine=True,
     )
 
 
@@ -120,36 +128,6 @@ async def test_frontier_tool_propagates_internal_errors() -> None:
         await _frontier(_ctx_with(orchestrator))
 
 
-async def test_observe_masks_internal_errors_on_the_wire(settings: LoreSettings) -> None:
-    """Dispatch through a masking server scrubs the payload, fastmcp-style.
-
-    ``create_server`` pins ``mask_error_details=True``; this test mirrors that
-    posture to pin what a client sees when the orchestrator fails: fastmcp's
-    uniform message, never the DSN or the exception class.
-    """
-    orchestrator = AsyncMock(spec=Orchestrator)
-    orchestrator.frontier.side_effect = StorageError("dsn=postgresql://user:pass@host/db")
-    server: FastMCP[object] = FastMCP("test", mask_error_details=True)
-    server.add_provider(_app(settings))
-    server._lifespan_result = orchestrator  # pyright: ignore[reportPrivateUsage]
-    server._lifespan_result_set = True  # pyright: ignore[reportPrivateUsage]
-
-    with pytest.raises(ToolError) as exc_info:
-        await server.call_tool("observe", {})
-
-    payload = str(exc_info.value)
-    assert "postgresql://user:pass@host/db" not in payload
-    assert "StorageError" not in payload
-
-
-def _observe_ctx(*, entries: list[FrontierEntry]) -> MagicMock:
-    orchestrator = AsyncMock(spec=Orchestrator)
-    orchestrator.frontier.return_value = entries
-    ctx = MagicMock()
-    ctx.lifespan_context = orchestrator
-    return ctx
-
-
 async def test_observe_tool_is_model_visible(settings: LoreSettings) -> None:
     server: FastMCP[object] = FastMCP("test")
     server.add_provider(_app(settings))
@@ -168,35 +146,6 @@ async def test_observe_tool_description_addresses_the_model(settings: LoreSettin
 
     assert "uncertainty frontier" in (observe.description or "")
     assert "Model-visible entry point" not in (observe.description or "")
-
-
-async def test_observe_returns_datatable_component() -> None:
-    """Unconditional: the idiomatic ``@app.ui`` shape, no capability gate."""
-    ctx = _observe_ctx(entries=[_entry("h")])
-
-    result = await _observe(ctx)
-
-    assert isinstance(result, DataTable)
-
-
-async def test_observe_call_tool_carries_prefab_structured_content(settings: LoreSettings) -> None:
-    """End-to-end dispatch: the wire carries the prefab envelope with the
-    DataTable and the entry content, ready for a host's renderer iframe."""
-    orchestrator = AsyncMock(spec=Orchestrator)
-    orchestrator.frontier.return_value = [_entry("desktop claim")]
-    server: FastMCP[object] = FastMCP("test")
-    server.add_provider(_app(settings))
-    server._lifespan_result = orchestrator  # pyright: ignore[reportPrivateUsage]
-    server._lifespan_result_set = True  # pyright: ignore[reportPrivateUsage]
-
-    result = await server.call_tool("observe", {})
-
-    structured = result.structured_content
-    assert structured is not None
-    assert "$prefab" in structured
-    payload = str(structured)
-    assert "DataTable" in payload
-    assert "desktop claim" in payload
 
 
 class _StashOracle(Middleware):
@@ -238,6 +187,62 @@ def _claims_server(
     server.add_provider(_app(settings))
     server.add_middleware(_StashOracle(oracle_id))
     return server
+
+
+async def test_observe_opens_on_the_default_window_for_the_calling_oracle(
+    settings: LoreSettings,
+) -> None:
+    """``observe`` takes no arguments: the caller comes from request state, the
+    window is the default, and the app opens holding that answer."""
+    orchestrator = _echoing_orchestrator(rows=[_row("the tide turns at noon")])
+
+    async with Client(
+        _claims_server(orchestrator, settings=settings, oracle_id="oracle-7")
+    ) as client:
+        result = await client.call_tool("observe", {})
+
+    orchestrator.claims.assert_awaited_once_with(oracle_id="oracle-7", since=ClaimWindow.MONTH)
+    opening = ClaimList(
+        since=ClaimWindow.MONTH, query="", rows=[_row("the tide turns at noon")], capped=False
+    ).model_dump(mode="json")
+    assert result.structured_content is not None
+    state = result.structured_content["state"]
+    assert {key: state[key] for key in opening} == opening
+
+
+async def test_observe_call_tool_carries_prefab_structured_content(settings: LoreSettings) -> None:
+    """End-to-end dispatch: the wire carries the prefab envelope with the
+    DataTable and the claim content, ready for a host's renderer iframe."""
+    orchestrator = _echoing_orchestrator(rows=[_row("desktop claim")])
+
+    async with Client(_claims_server(orchestrator, settings=settings)) as client:
+        result = await client.call_tool("observe", {})
+
+    structured = result.structured_content
+    assert structured is not None
+    assert "$prefab" in structured
+    payload = str(structured)
+    assert "DataTable" in payload
+    assert "desktop claim" in payload
+
+
+async def test_observe_masks_internal_errors_on_the_wire(settings: LoreSettings) -> None:
+    """Dispatch through a masking server scrubs the payload, fastmcp-style.
+
+    ``create_server`` pins ``mask_error_details=True``; this test mirrors that
+    posture to pin what a client sees when the orchestrator fails: fastmcp's
+    uniform message, never the DSN or the exception class.
+    """
+    orchestrator = AsyncMock(spec=Orchestrator)
+    orchestrator.claims.side_effect = StorageError("dsn=postgresql://user:pass@host/db")
+
+    async with Client(_claims_server(orchestrator, settings=settings)) as client:
+        with pytest.raises(ToolError) as exc_info:
+            await client.call_tool("observe", {})
+
+    payload = str(exc_info.value)
+    assert "postgresql://user:pass@host/db" not in payload
+    assert "StorageError" not in payload
 
 
 async def test_claims_tool_declares_app_only_visibility(settings: LoreSettings) -> None:
@@ -286,16 +291,7 @@ async def test_claims_tool_echoes_the_query_it_answered(settings: LoreSettings) 
 async def test_claims_tool_result_is_plain_json_on_the_wire(settings: LoreSettings) -> None:
     """The UI compares ``since`` to a state string and binds ``rows`` to a
     table, so the enum and the date must arrive as JSON strings."""
-    row = ClaimRow(
-        id="aaa00001-e29b-41d4-a716-446655440000",
-        content="the tide turns at noon",
-        c_herd=0.5,
-        contested=0.25,
-        oracle_count=2,
-        last_attested=date(2026, 12, 1),
-        mine=True,
-    )
-    orchestrator = _echoing_orchestrator(rows=[row])
+    orchestrator = _echoing_orchestrator(rows=[_row("the tide turns at noon")])
 
     async with Client(_claims_server(orchestrator, settings=settings)) as client:
         result = await client.call_tool("_observe_claims", {"since": "month"})
