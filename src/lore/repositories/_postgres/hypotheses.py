@@ -81,6 +81,36 @@ class PostgresHypothesisRepository:
             for r in rows
         ]
 
+    async def find_attested_since(self, cutoff: int, *, limit: int) -> list[HypothesisRecord]:
+        if limit < 1:
+            msg = "limit must be >= 1"
+            raise ValueError(msg)
+        try:
+            cur = self._conn.cursor(row_factory=dict_row)
+            await cur.execute(
+                "SELECT h.id, h.content, h.created_at"
+                " FROM hypotheses h"
+                " JOIN ("
+                "   SELECT hypothesis_id, MAX(timestamp) AS last_attested"
+                "   FROM attestations"
+                "   GROUP BY hypothesis_id"
+                "   HAVING MAX(timestamp) >= %s"
+                " ) latest ON latest.hypothesis_id = h.id"
+                " ORDER BY latest.last_attested DESC, h.id"
+                " LIMIT %s",
+                (cutoff, limit),
+            )
+            rows = await cur.fetchall()
+        except psycopg.Error as e:
+            translate(e)
+        # str(): psycopg returns uuid.UUID for UUID columns; records expect str.
+        return [
+            HypothesisRecord.model_construct(
+                id=str(r["id"]), content=r["content"], created_at=r["created_at"]
+            )
+            for r in rows
+        ]
+
     async def search(
         self,
         *,

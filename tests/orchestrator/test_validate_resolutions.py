@@ -116,6 +116,10 @@ class _CandidatesHypotheses:
         del limit
         raise NotImplementedError
 
+    async def find_attested_since(self, cutoff: int, *, limit: int) -> list[HypothesisRecord]:
+        del cutoff, limit
+        raise NotImplementedError
+
     async def search(
         self,
         *,
