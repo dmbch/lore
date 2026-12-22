@@ -24,17 +24,17 @@ def test_cache_config_default_sweep_interval_is_hourly() -> None:
 def test_cache_config_is_frozen() -> None:
     cc = CacheConfig()
     with pytest.raises(ValidationError, match="frozen"):
-        cc.sweep_interval = 60.0  # pyright: ignore[reportAttributeAccessIssue]
+        cc.sweep_interval = 60.0  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
 
 def test_cache_config_parses_duration_strings() -> None:
-    cc = CacheConfig(sweep_interval="30m")  # pyright: ignore[reportArgumentType]
+    cc = CacheConfig(sweep_interval="30m")  # pyright: ignore[reportArgumentType] - the field's validator accepts a duration string; the annotation names the parsed type
     assert cc.sweep_interval == 1800.0
 
 
 def test_cache_config_malformed_interval_names_the_field() -> None:
     with pytest.raises(ValidationError, match="invalid sweep_interval"):
-        CacheConfig(sweep_interval="soon")  # pyright: ignore[reportArgumentType]
+        CacheConfig(sweep_interval="soon")  # pyright: ignore[reportArgumentType] - the field's validator accepts a duration string; the annotation names the parsed type
 
 
 def test_cache_config_nonpositive_interval_raises() -> None:
@@ -44,7 +44,7 @@ def test_cache_config_nonpositive_interval_raises() -> None:
 
 def test_cache_config_rejects_unknown_keys() -> None:
     with pytest.raises(ValidationError, match="extra"):
-        CacheConfig(sweep_intervall="1h")  # pyright: ignore[reportCallIssue]
+        CacheConfig(sweep_intervall="1h")  # pyright: ignore[reportCallIssue] - the unknown key is the behavior under test
 
 
 # ---------------------------------------------------------------------------
@@ -55,7 +55,7 @@ def test_cache_config_rejects_unknown_keys() -> None:
 def test_retrieval_config_is_frozen() -> None:
     rc = RetrievalConfig(proximity=0.5, authority=0.5, limit=10, fan_out=2, max_keywords=10)
     with pytest.raises(ValidationError, match="frozen"):
-        rc.proximity = 0.7  # pyright: ignore[reportAttributeAccessIssue]
+        rc.proximity = 0.7  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
 
 def test_retrieval_config_weight_out_of_range_raises() -> None:
@@ -98,7 +98,7 @@ def test_retrieval_config_weights_property_returns_lane_tuple() -> None:
 def test_postgres_config_is_frozen() -> None:
     pc = PostgresConfig(min_size=1, max_size=20, timeout=10.0, max_waiting=50)
     with pytest.raises(ValidationError, match="frozen"):
-        pc.max_size = 30  # pyright: ignore[reportAttributeAccessIssue]
+        pc.max_size = 30  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
 
 def test_postgres_config_max_size_below_min_size_raises() -> None:
@@ -128,7 +128,7 @@ def test_postgres_config_rejects_legacy_getconn_timeout_key() -> None:
         PostgresConfig(
             min_size=1,
             max_size=20,
-            getconn_timeout=10.0,  # pyright: ignore[reportCallIssue]
+            getconn_timeout=10.0,  # pyright: ignore[reportCallIssue] - the unknown key is the behavior under test
             max_waiting=50,
         )
 
@@ -166,7 +166,7 @@ def test_postgres_config_rejects_unknown_keys() -> None:
             max_size=20,
             timeout=10.0,
             max_waiting=50,
-            num_workers=4,  # pyright: ignore[reportCallIssue]
+            num_workers=4,  # pyright: ignore[reportCallIssue] - the unknown key is the behavior under test
         )
 
 

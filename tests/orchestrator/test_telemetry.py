@@ -2,6 +2,8 @@
 
 from collections.abc import Sequence
 
+import pytest
+
 from lore.domain import (
     ArchivistOutput,
     ConsultLoreRequest,
@@ -318,7 +320,9 @@ class TestConsultEmitsStructuredLogs:
 
 
 class TestWritePathOneFetchOverUnion:
-    async def test_attestation_fetch_keys_equal_union(self) -> None:
+    async def test_attestation_fetch_keys_equal_union(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         cor_id = "550e8400-e29b-41d4-a716-446655440000"
         con_a = "660e8400-e29b-41d4-a716-446655440000"
         con_b = "770e8400-e29b-41d4-a716-446655440000"
@@ -351,7 +355,7 @@ class TestWritePathOneFetchOverUnion:
             calls.append(set(hids))
             return await original(hids, window=window)
 
-        fixture.attestations.find_by_hypotheses = tracking_find  # pyright: ignore[reportAttributeAccessIssue]
+        monkeypatch.setattr(fixture.attestations, "find_by_hypotheses", tracking_find)
 
         await fixture.orchestrator.consult(
             oracle_id="oracle-1",

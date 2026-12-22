@@ -40,12 +40,12 @@ def test_task_type_config_accepts_partial_fields() -> None:
 def test_task_type_config_frozen() -> None:
     tc = TaskTypeConfig(document="X")
     with pytest.raises(ValidationError, match="frozen"):
-        tc.document = "Y"  # pyright: ignore[reportAttributeAccessIssue]
+        tc.document = "Y"  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
 
 def test_task_type_config_rejects_unknown_keys() -> None:
     with pytest.raises(ValidationError, match="extra"):
-        TaskTypeConfig(documnet="RETRIEVAL_DOCUMENT")  # pyright: ignore[reportCallIssue]
+        TaskTypeConfig(documnet="RETRIEVAL_DOCUMENT")  # pyright: ignore[reportCallIssue] - the unknown key is the behavior under test
 
 
 # ---------------------------------------------------------------------------
@@ -105,6 +105,6 @@ def test_model_config_keeps_frozen_with_allow_override() -> None:
     """
     mc = ModelConfig(model="test/m")
     with pytest.raises(ValidationError, match="frozen"):
-        mc.model = "other/m"  # pyright: ignore[reportAttributeAccessIssue]
+        mc.model = "other/m"  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
     with pytest.raises(ValidationError):
-        ModelConfig(model="test/m", max_tokens="not-an-int")  # pyright: ignore[reportArgumentType]
+        ModelConfig(model="test/m", max_tokens="not-an-int")  # pyright: ignore[reportArgumentType] - the wrong type is the behavior under test

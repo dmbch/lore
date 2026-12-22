@@ -47,7 +47,7 @@ def test_server_config_default_name() -> None:
 def test_server_config_is_frozen() -> None:
     sc = ServerConfig()
     with pytest.raises(ValidationError, match="frozen"):
-        sc.name = "Other"  # pyright: ignore[reportAttributeAccessIssue]
+        sc.name = "Other"  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
 
 def test_server_config_icon_url_defaults_to_none() -> None:
@@ -58,9 +58,9 @@ def test_server_config_icon_url_defaults_to_none() -> None:
 def test_server_config_rejects_legacy_auth_keys() -> None:
     """auth_required and verify_id_token moved to [auth]: extra="forbid" rejects them."""
     with pytest.raises(ValidationError):
-        ServerConfig(auth_required=False)  # pyright: ignore[reportCallIssue]
+        ServerConfig(auth_required=False)  # pyright: ignore[reportCallIssue] - the unknown key is the behavior under test
     with pytest.raises(ValidationError):
-        ServerConfig(verify_id_token=True)  # pyright: ignore[reportCallIssue]
+        ServerConfig(verify_id_token=True)  # pyright: ignore[reportCallIssue] - the unknown key is the behavior under test
 
 
 # ---------------------------------------------------------------------------
@@ -90,7 +90,7 @@ def test_limits_config_is_frozen() -> None:
         reasoning=4096,
     )
     with pytest.raises(ValidationError, match="frozen"):
-        lc.question = 512  # pyright: ignore[reportAttributeAccessIssue]
+        lc.question = 512  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
 
 def test_limits_config_question_zero_raises() -> None:
@@ -121,5 +121,5 @@ def test_limits_config_rejects_answer_key() -> None:
             hypothesis=3072,
             context=4096,
             reasoning=4096,
-            answer=8192,  # pyright: ignore[reportCallIssue]
+            answer=8192,  # pyright: ignore[reportCallIssue] - the unknown key is the behavior under test
         )

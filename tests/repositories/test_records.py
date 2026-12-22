@@ -39,7 +39,7 @@ def _valid_attestation(**overrides: object) -> AttestationRecord:
     # dict[str, object]. The alternative (model_copy on a base instance) requires
     # constructing a valid record first, defeating the builder's purpose of testing
     # invalid constructions. The pyright ignore below covers the **kwargs splat.
-    return AttestationRecord(**defaults)  # pyright: ignore[reportArgumentType]
+    return AttestationRecord(**defaults)  # pyright: ignore[reportArgumentType] - overrides are untyped so a test can pass an invalid value
 
 
 def _valid_hypothesis(**overrides: object) -> HypothesisRecord:
@@ -218,12 +218,12 @@ class TestRecordImmutability:
     def test_hypothesis_record_is_frozen(self) -> None:
         r = _valid_hypothesis()
         with pytest.raises(ValidationError, match="frozen"):
-            r.content = "mutated"  # pyright: ignore[reportAttributeAccessIssue]
+            r.content = "mutated"  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
     def test_attestation_record_is_frozen(self) -> None:
         r = _valid_attestation()
         with pytest.raises(ValidationError, match="frozen"):
-            r.c_oracle_raw = 0.99  # pyright: ignore[reportAttributeAccessIssue]
+            r.c_oracle_raw = 0.99  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
 
 class TestModelConstruct:
@@ -345,7 +345,7 @@ def _valid_request(**overrides: object) -> RequestRecord:
     # Builder pattern: values are runtime-correct per field, but the dict is typed
     # dict[str, object]. See _valid_attestation above for the same rationale. The
     # pyright ignore below covers the **kwargs splat.
-    return RequestRecord(**defaults)  # pyright: ignore[reportArgumentType]
+    return RequestRecord(**defaults)  # pyright: ignore[reportArgumentType] - overrides are untyped so a test can pass an invalid value
 
 
 class TestRequestRecordValidation:
@@ -413,7 +413,7 @@ class TestRequestRecordValidation:
     def test_request_record_is_frozen(self) -> None:
         r = _valid_request()
         with pytest.raises(ValidationError, match="frozen"):
-            r.question = "mutated"  # pyright: ignore[reportAttributeAccessIssue]
+            r.question = "mutated"  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
 
 def _valid_cache_entry(**overrides: object) -> CacheEntry:
@@ -427,7 +427,7 @@ def _valid_cache_entry(**overrides: object) -> CacheEntry:
     defaults.update(overrides)
     # Builder pattern: same rationale as _valid_attestation above. The pyright
     # ignore below covers the **kwargs splat.
-    return CacheEntry(**defaults)  # pyright: ignore[reportArgumentType]
+    return CacheEntry(**defaults)  # pyright: ignore[reportArgumentType] - overrides are untyped so a test can pass an invalid value
 
 
 class TestCacheEntry:

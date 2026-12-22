@@ -42,28 +42,28 @@ class TestDataModel:
     def test_data_model_rejects_mutation(self) -> None:
         example = _DataExample(count=1)
         with pytest.raises(ValidationError, match="frozen"):
-            example.count = 2  # pyright: ignore[reportAttributeAccessIssue]
+            example.count = 2  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
 
     def test_data_model_rejects_coercion(self) -> None:
         with pytest.raises(ValidationError):
-            _DataExample(count="1")  # pyright: ignore[reportArgumentType]
+            _DataExample(count="1")  # pyright: ignore[reportArgumentType] - the wrong type is the behavior under test
 
     def test_data_model_ignores_extra_keys(self) -> None:
-        example = _DataExample(count=1, extra="ignored")  # pyright: ignore[reportCallIssue]
+        example = _DataExample(count=1, extra="ignored")  # pyright: ignore[reportCallIssue] - the unknown key is the behavior under test
         assert not hasattr(example, "extra")
 
 
 class TestConfigModel:
     def test_config_model_rejects_extra_keys(self) -> None:
         with pytest.raises(ValidationError, match="Extra inputs"):
-            _ConfigExample(count=1, extra="rejected")  # pyright: ignore[reportCallIssue]
+            _ConfigExample(count=1, extra="rejected")  # pyright: ignore[reportCallIssue] - the unknown key is the behavior under test
 
     def test_config_model_is_frozen_and_strict(self) -> None:
         example = _ConfigExample(count=1)
         with pytest.raises(ValidationError, match="frozen"):
-            example.count = 2  # pyright: ignore[reportAttributeAccessIssue]
+            example.count = 2  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
         with pytest.raises(ValidationError):
-            _ConfigExample(count="1")  # pyright: ignore[reportArgumentType]
+            _ConfigExample(count="1")  # pyright: ignore[reportArgumentType] - the wrong type is the behavior under test
 
     def test_subclass_override_merges_config(self) -> None:
         class _AllowExample(ConfigModel):
@@ -72,9 +72,9 @@ class TestConfigModel:
 
         example = _AllowExample(count=1)
         with pytest.raises(ValidationError, match="frozen"):
-            example.count = 2  # pyright: ignore[reportAttributeAccessIssue]
+            example.count = 2  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
         with pytest.raises(ValidationError):
-            _AllowExample(count="1")  # pyright: ignore[reportArgumentType]
+            _AllowExample(count="1")  # pyright: ignore[reportArgumentType] - the wrong type is the behavior under test
 
 
 class TestUnitInterval:
