@@ -92,22 +92,19 @@ class StubCompletion:
 
 
 class StubHypotheses:
-    """In-memory hypothesis store with search, find_recent and find_attested_since stubs.
+    """In-memory hypothesis store with search and find_attested_since stubs.
 
-    ``recent`` seeds ``find_recent``; ``attested`` seeds ``find_attested_since``
-    with each record and the timestamp of its latest attestation. Unseeded
-    (None), each stays a loud NotImplementedError guard for tests that must
-    never reach it.
+    ``attested`` seeds ``find_attested_since`` with each record and the
+    timestamp of its latest attestation. Unseeded (None), it stays a loud
+    NotImplementedError guard for tests that must never reach it.
     """
 
     def __init__(
         self,
         search_results: list[HypothesisResult] | None = None,
-        recent: list[HypothesisRecord] | None = None,
         attested: Sequence[tuple[HypothesisRecord, int]] | None = None,
     ) -> None:
         self._results = search_results or []
-        self._recent = recent
         self._attested = attested
         self.stored: list[tuple[str, Sequence[float], int]] = []
         self._next_id = 0
@@ -125,11 +122,6 @@ class StubHypotheses:
 
     async def find_by_id(self, id: str) -> HypothesisRecord | None:
         raise NotImplementedError
-
-    async def find_recent(self, *, limit: int) -> list[HypothesisRecord]:
-        if self._recent is None:
-            raise NotImplementedError
-        return self._recent[:limit]
 
     async def find_attested_since(self, cutoff: int, *, limit: int) -> list[HypothesisRecord]:
         if self._attested is None:

@@ -14,7 +14,7 @@ from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING
 
 from lore.domain import AttestationComputed, EvidenceInput, TrustSignal
-from lore.math._confidence import to_confidence, to_opinion, to_uncertainty
+from lore.math._confidence import to_confidence, to_opinion
 from lore.math._conflict import compute_projected_distance
 from lore.math._discount import discount
 from lore.math._hypothesis import OpinionAtTime, compute_hypothesis_state
@@ -110,10 +110,6 @@ class MathService:
         pairs = _to_opinion_at_times(attestations)
         state = compute_hypothesis_state(attestations=pairs, lambda_=self._lambda, t_now=t_now)
         return to_confidence(state)
-
-    def compute_uncertainty(self, confidence: float) -> float:
-        """Project a confidence scalar to its opinion's uncertainty (u = 1 − |c|)."""
-        return to_uncertainty(confidence)
 
     def compute_oracle_trust(
         self,

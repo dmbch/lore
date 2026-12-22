@@ -1,10 +1,12 @@
-"""Observatory backend-tool tests: the app-scoped ``_observe_*`` tools.
+"""Observatory tool tests: the ``observe`` entry point and its app-scoped backend.
 
-Three contracts:
-- ``_observe_frontier`` and ``_observe_claims`` are backend tools: the UI calls
-  them, and they declare app-only visibility so a host keeps them out of the
-  model's tool list. A host that ignores visibility shows the model a
-  description steering it to ``observe``.
+Four contracts:
+- ``observe`` is model-visible, takes no arguments, and opens the claim list
+  on the default window for the calling oracle.
+- ``_observe_claims`` is a backend tool: the UI calls it, and it declares
+  app-only visibility so a host keeps it out of the model's tool list. A host
+  that ignores visibility shows the model a description steering it to
+  ``observe``.
 - ``_observe_claims`` answers for the calling oracle, read from request state,
   and its result is plain JSON the UI can compare against its own state.
 - Tool bodies carry no error handling of their own: an unhandled exception
@@ -30,15 +32,13 @@ from fastmcp.tools import ToolResult
 
 from lore.adapter._mcp import create_server
 from lore.adapter._observatory import build_observatory
-from lore.adapter._observatory.tools import _frontier  # pyright: ignore[reportPrivateUsage]
 from lore.config import LoreSettings, load_settings
-from lore.domain import ClaimList, ClaimRow, ClaimWindow, FrontierEntry, StorageError
+from lore.domain import ClaimList, ClaimRow, ClaimWindow, StorageError
 from lore.orchestrator import Orchestrator
 
 # Stand-in for the contract's observe blurb: injected into build_observatory the
 # way create_server threads contract.tools.observe.description at runtime.
-_DESCRIPTION = "Show the herd's uncertainty frontier: what to explore next."
-_FRONTIER_DESCRIPTION = "Backend for the observe view. Call observe."
+_DESCRIPTION = "Show the claim list: what the herd holds. Call when the user asks to see it."
 _CLAIMS_DESCRIPTION = "Backend for the claim list. Call observe."
 
 _COMPLETE_TOML = Path(__file__).parents[2] / "fixtures" / "lore_complete.toml"
@@ -53,20 +53,8 @@ def settings() -> LoreSettings:
 def _app(settings: LoreSettings) -> FastMCPApp:
     return build_observatory(
         description=_DESCRIPTION,
-        frontier_description=_FRONTIER_DESCRIPTION,
         claims_description=_CLAIMS_DESCRIPTION,
         settings=settings,
-    )
-
-
-def _entry(content: str = "a claim") -> FrontierEntry:
-    return FrontierEntry(
-        id="aaa00001-e29b-41d4-a716-446655440000",
-        content=content,
-        c_herd=0.0,
-        uncertainty=1.0,
-        oracle_count=0,
-        last_attested=None,
     )
 
 
@@ -80,52 +68,6 @@ def _row(content: str) -> ClaimRow:
         last_attested=date(2026, 12, 1),
         mine=True,
     )
-
-
-def _ctx_with(orchestrator: object) -> MagicMock:
-    ctx = MagicMock()
-    ctx.lifespan_context = orchestrator
-    return ctx
-
-
-async def test_frontier_tool_declares_app_only_visibility(settings: LoreSettings) -> None:
-    app = _app(settings)
-
-    tools = await app._list_tools()  # pyright: ignore[reportPrivateUsage]
-    frontier = next(t for t in tools if t.name == "_observe_frontier")
-
-    assert frontier.meta is not None
-    assert frontier.meta["ui"]["visibility"] == ["app"]
-
-
-async def test_frontier_tool_description_is_curated_not_the_docstring(
-    settings: LoreSettings,
-) -> None:
-    app = _app(settings)
-
-    tools = await app._list_tools()  # pyright: ignore[reportPrivateUsage]
-    frontier = next(t for t in tools if t.name == "_observe_frontier")
-
-    assert frontier.description == _FRONTIER_DESCRIPTION
-
-
-async def test_frontier_tool_returns_entries() -> None:
-    orchestrator = AsyncMock(spec=Orchestrator)
-    orchestrator.frontier.return_value = [_entry("first"), _entry("second")]
-
-    result = await _frontier(_ctx_with(orchestrator))
-
-    orchestrator.frontier.assert_awaited_once()
-    assert [e.content for e in result] == ["first", "second"]
-
-
-async def test_frontier_tool_propagates_internal_errors() -> None:
-    """No tool-side scrub: the raw error rides to fastmcp's masking layer."""
-    orchestrator = AsyncMock(spec=Orchestrator)
-    orchestrator.frontier.side_effect = StorageError("disk full at /var/lib/postgres")
-
-    with pytest.raises(StorageError):
-        await _frontier(_ctx_with(orchestrator))
 
 
 async def test_observe_tool_is_model_visible(settings: LoreSettings) -> None:
@@ -144,8 +86,7 @@ async def test_observe_tool_description_addresses_the_model(settings: LoreSettin
 
     observe = next(t for t in await server.list_tools() if t.name == "observe")
 
-    assert "uncertainty frontier" in (observe.description or "")
-    assert "Model-visible entry point" not in (observe.description or "")
+    assert observe.description == _DESCRIPTION
 
 
 class _StashOracle(Middleware):
@@ -329,6 +270,20 @@ async def test_claims_tool_rejects_a_query_over_the_question_limit(settings: Lor
             await client.call_tool("_observe_claims", {"since": "all", "query": at_the_limit + "x"})
 
     orchestrator.claims.assert_awaited_once()
+
+
+async def test_claims_tool_masks_internal_errors_on_the_wire(settings: LoreSettings) -> None:
+    """The backend has no scrub of its own: the server's masking is what the UI sees."""
+    orchestrator = AsyncMock(spec=Orchestrator)
+    orchestrator.claims.side_effect = StorageError("disk full at /var/lib/postgres")
+
+    async with Client(_claims_server(orchestrator, settings=settings)) as client:
+        with pytest.raises(ToolError) as exc_info:
+            await client.call_tool("_observe_claims", {"since": "month"})
+
+    payload = str(exc_info.value)
+    assert "/var/lib/postgres" not in payload
+    assert "StorageError" not in payload
 
 
 async def test_claims_tool_rejects_an_unknown_window(settings: LoreSettings) -> None:

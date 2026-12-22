@@ -156,7 +156,6 @@ def create_server(
     server.add_provider(
         build_observatory(
             description=contract.tools.observe.description,
-            frontier_description=contract.tools.observe_frontier.description,
             claims_description=contract.tools.observe_claims.description,
             settings=settings,
         )
