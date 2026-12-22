@@ -71,3 +71,9 @@ Show the herd's uncertainty frontier: the most recent hypotheses, ranked by how 
 #### description
 
 Internal data backend for the `observe` view; its UI calls this. Not for direct use. To show the frontier, call `observe`.
+
+### _observe_claims
+
+#### description
+
+Internal data backend for the `observe` view; its UI calls this. Not for direct use. To show the claim list, call `observe`.

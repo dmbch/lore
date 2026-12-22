@@ -156,6 +156,14 @@ async def test_frontier_backend_description_comes_from_contract(
     assert frontier.description == contract.tools.observe_frontier.description
 
 
+async def test_claims_backend_description_comes_from_contract(
+    server: FastMCP[Orchestrator], settings: LoreSettings
+) -> None:
+    contract = load_server_contract(settings.prompts.contract)
+    claims = next(t for t in await _list_tools(server) if t.name == "_observe_claims")
+    assert claims.description == contract.tools.observe_claims.description
+
+
 async def test_mcp_serves_consult_prompt(
     server: FastMCP[Orchestrator], settings: LoreSettings
 ) -> None:

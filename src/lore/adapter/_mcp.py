@@ -157,6 +157,8 @@ def create_server(
         build_observatory(
             description=contract.tools.observe.description,
             frontier_description=contract.tools.observe_frontier.description,
+            claims_description=contract.tools.observe_claims.description,
+            settings=settings,
         )
     )
     _register_healthchecks(server=server, health_probe=health_probe)

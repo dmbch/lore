@@ -29,6 +29,7 @@ def _valid(instructions: str = "server instructions", *, fields: tuple[str, ...]
         f"## tools\n"
         f"### observe\n#### description\nobserve description\n"
         f"### _observe_frontier\n#### description\nfrontier description\n"
+        f"### _observe_claims\n#### description\nclaims description\n"
         f"### {CONSULT_TOOL}\n"
         f"#### description\ntool description\n"
         f"{_fields_block(fields)}"
@@ -53,6 +54,7 @@ def test_load_server_contract_builds_nested_contract(tmp_path: Path) -> None:
     assert tool.fields.question == "question description"
     assert contract.tools.observe.description == "observe description"
     assert contract.tools.observe_frontier.description == "frontier description"
+    assert contract.tools.observe_claims.description == "claims description"
 
 
 def test_load_server_contract_rejects_multiple_servers(tmp_path: Path) -> None:
@@ -93,6 +95,16 @@ def test_load_server_contract_rejects_missing_frontier_backend_tool(tmp_path: Pa
         load_server_contract(_write(tmp_path, text))
 
 
+def test_load_server_contract_rejects_missing_claims_backend_tool(tmp_path: Path) -> None:
+    text = (
+        f"# Lore\n## instructions\ni\n## tools\n### observe\n#### description\nd\n"
+        f"### _observe_frontier\n#### description\nd\n"
+        f"### {CONSULT_TOOL}\n#### description\nd\n{_fields_block(_FIELDS)}"
+    )
+    with pytest.raises(ValueError, match="_observe_claims"):
+        load_server_contract(_write(tmp_path, text))
+
+
 def test_load_server_contract_rejects_missing_field(tmp_path: Path) -> None:
     fields = tuple(name for name in _FIELDS if name != "confidence")
     with pytest.raises(ValueError, match="confidence"):
@@ -124,4 +136,5 @@ def test_bundled_contract_loads() -> None:
     assert contract.tools.consult.fields.question.strip() != ""
     assert contract.tools.observe.description.strip() != ""
     assert contract.tools.observe_frontier.description.strip() != ""
+    assert contract.tools.observe_claims.description.strip() != ""
     assert contract.instructions.strip() != ""
