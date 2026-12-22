@@ -509,10 +509,11 @@ class TestRecorderRejectsTransferOracleSynthetic:
 
     Accepting it as the principal ``oracle_id`` would write full-credibility
     oracle attestations under the transfer synthetic, bypassing trust
-    discounting. The adapter refuses IdP-claimed ``_*`` namespace values; this
-    is the corresponding domain-layer enforcement so the invariant survives a
-    future caller path that bypasses the adapter (a direct test, an internal
-    job, an as-yet-unwritten admin tool).
+    discounting. The adapter names authenticated oracles by UUID, never by an
+    IdP-claimed ``_*`` value; this is the corresponding domain-layer
+    enforcement so the invariant survives a future caller path that bypasses
+    the adapter (a direct test, an internal job, an as-yet-unwritten admin
+    tool).
     """
 
     def test_recorder_constructor_rejects_transfer_oracle(self) -> None:
