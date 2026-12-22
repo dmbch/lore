@@ -92,19 +92,23 @@ class StubCompletion:
 
 
 class StubHypotheses:
-    """In-memory hypothesis store with search and find_recent stubs.
+    """In-memory hypothesis store with search, find_recent and find_attested_since stubs.
 
-    ``recent`` seeds ``find_recent``; unseeded (None) it stays a loud
-    NotImplementedError guard for tests that must never reach it.
+    ``recent`` seeds ``find_recent``; ``attested`` seeds ``find_attested_since``
+    with each record and the timestamp of its latest attestation. Unseeded
+    (None), each stays a loud NotImplementedError guard for tests that must
+    never reach it.
     """
 
     def __init__(
         self,
         search_results: list[HypothesisResult] | None = None,
         recent: list[HypothesisRecord] | None = None,
+        attested: Sequence[tuple[HypothesisRecord, int]] | None = None,
     ) -> None:
         self._results = search_results or []
         self._recent = recent
+        self._attested = attested
         self.stored: list[tuple[str, Sequence[float], int]] = []
         self._next_id = 0
 
@@ -128,7 +132,15 @@ class StubHypotheses:
         return self._recent[:limit]
 
     async def find_attested_since(self, cutoff: int, *, limit: int) -> list[HypothesisRecord]:
-        raise NotImplementedError
+        if self._attested is None:
+            raise NotImplementedError
+        # Mirrors the repo contract: latest attestation at or after `cutoff`,
+        # newest first, ties by id, bounded by `limit`.
+        in_window = sorted(
+            ((latest, record) for record, latest in self._attested if latest >= cutoff),
+            key=lambda hit: (-hit[0], hit[1].id),
+        )
+        return [record for _, record in in_window[:limit]]
 
     async def search(
         self,
