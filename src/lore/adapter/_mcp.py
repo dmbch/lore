@@ -19,6 +19,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from lore.adapter._contract import CONSULT_TOOL, ServerContract, load_server_contract
+from lore.adapter._identity import require_oracle_id
 from lore.adapter._middleware import OracleIdentityMiddleware
 from lore.adapter._observatory import build_observatory
 from lore.domain import ConsultLoreRequest, ConsultLoreResponse, StorageError
@@ -291,14 +292,7 @@ def _register_tools(
             rules = "; ".join(err["msg"].removeprefix("Value error, ") for err in exc.errors())
             raise ToolError(rules) from exc
 
-        # Stashed by OracleIdentityMiddleware on every tool call. get_state is
-        # library-typed Any, so narrow honestly at the boundary. A miss means
-        # the middleware is not registered: an internal bug, and the
-        # RuntimeError takes fastmcp's masked arm.
-        oracle_id = await ctx.get_state("oracle_id")
-        if not isinstance(oracle_id, str):
-            msg = "oracle identity missing from request state"
-            raise RuntimeError(msg)
+        oracle_id = await require_oracle_id(ctx)
 
         # FastMCP types lifespan_context as dict[str, Any] but returns the
         # lifespan-yielded value directly: our Orchestrator instance. Internal
