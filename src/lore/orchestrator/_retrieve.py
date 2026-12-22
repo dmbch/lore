@@ -6,13 +6,14 @@ keeps the embedding surface in one file.
 """
 
 import asyncio
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from lore.domain import EvidenceInput, InterpreterOutput, SearchResult
+from lore.domain import InterpreterOutput, SearchResult
 from lore.math import MathService
 from lore.repositories import AttestationsRepository, DecayWindow, HypothesisResult
 from lore.telemetry import start_span
+
+from ._snapshot import take_snapshot
 
 if TYPE_CHECKING:
     from lore.config import LoreSettings
@@ -113,26 +114,14 @@ async def enrich(
 
         enriched: list[SearchResult] = []
         for candidate in candidates:
-            view = attestation_map[candidate.id]
-            evidence = [
-                EvidenceInput(c_oracle_discounted=a.c_oracle_discounted, timestamp=a.timestamp)
-                for a in view.rows
-            ]
-            c_herd = (
-                math.compute_confidence(attestations=evidence, t_now=t_now) if evidence else 0.0
-            )
-            last_attested = (
-                datetime.fromtimestamp(view.last_attested, tz=UTC).date()
-                if view.last_attested is not None
-                else None
-            )
+            snapshot = take_snapshot(attestation_map[candidate.id], math=math, t_now=t_now)
             enriched.append(
                 SearchResult(
                     id=candidate.id,
                     content=candidate.content,
-                    c_herd=c_herd,
-                    oracle_count=view.oracle_count,
-                    last_attested=last_attested,
+                    c_herd=snapshot.c_herd,
+                    oracle_count=snapshot.oracle_count,
+                    last_attested=snapshot.last_attested,
                     score=candidate.score,
                     # Engine cosine (pgvector, sqlite-vec) can overshoot the
                     # algebraic ±1 by float noise; SearchResult would reject it.

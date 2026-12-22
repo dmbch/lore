@@ -9,12 +9,13 @@ Recency-by-`created_at` is the spike's honest bound. The full feature revisits
 the O(archive) fusion cost of a true archive-wide frontier (see TODO.md).
 """
 
-from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from lore.domain import EvidenceInput, FrontierEntry
+from lore.domain import FrontierEntry
 from lore.math import MathService
 from lore.repositories import DecayWindow, Repositories
+
+from ._snapshot import take_snapshot
 
 if TYPE_CHECKING:
     from lore.config import LoreSettings
@@ -49,25 +50,15 @@ async def frontier(
 
     entries: list[FrontierEntry] = []
     for record in records:
-        view = attestation_map[record.id]
-        evidence = [
-            EvidenceInput(c_oracle_discounted=a.c_oracle_discounted, timestamp=a.timestamp)
-            for a in view.rows
-        ]
-        c_herd = math.compute_confidence(attestations=evidence, t_now=t_now) if evidence else 0.0
-        last_attested = (
-            datetime.fromtimestamp(view.last_attested, tz=UTC).date()
-            if view.last_attested is not None
-            else None
-        )
+        snapshot = take_snapshot(attestation_map[record.id], math=math, t_now=t_now)
         entries.append(
             FrontierEntry(
                 id=record.id,
                 content=record.content,
-                c_herd=c_herd,
-                uncertainty=math.compute_uncertainty(c_herd),
-                oracle_count=view.oracle_count,
-                last_attested=last_attested,
+                c_herd=snapshot.c_herd,
+                uncertainty=math.compute_uncertainty(snapshot.c_herd),
+                oracle_count=snapshot.oracle_count,
+                last_attested=snapshot.last_attested,
             )
         )
 
