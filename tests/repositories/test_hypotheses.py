@@ -7,7 +7,10 @@ from collections.abc import Awaitable, Callable
 import pytest
 
 from lore.domain import StorageError
+from lore.repositories import AttestationRecord
 from lore.repositories._protocols import HypothesisRepository
+from lore.repositories._records import generate_id
+from tests.repositories.conftest import BackendFixture, seed_request
 
 # Must match the dimension used by session-scoped migrations in conftest.
 _VECTOR_DIM: int = 1024
@@ -20,6 +23,28 @@ def _embedding(seed: int) -> list[float]:
     point in the same direction. So we vary direction across dimensions.
     """
     return [math.sin(seed + i * 0.1) for i in range(_VECTOR_DIM)]
+
+
+async def _attest(
+    backend: BackendFixture, hypothesis_id: str, *, at: int, oracle_id: str = "sub:oracle-1"
+) -> None:
+    """Append one ledger row at timestamp ``at``, under its own request row."""
+    correlation_id = generate_id()
+    await seed_request(backend.requests, correlation_id=correlation_id, timestamp=at)
+    await backend.attestations.append(
+        AttestationRecord(
+            id=generate_id(),
+            hypothesis_id=hypothesis_id,
+            oracle_id=oracle_id,
+            correlation_id=correlation_id,
+            timestamp=at,
+            t_oracle=0.5,
+            c_oracle_raw=0.5,
+            c_oracle_discounted=0.25,
+            c_herd=0.4,
+            n_oracle_prior=0,
+        )
+    )
 
 
 class TestStore:
@@ -165,6 +190,118 @@ class TestFindRecent:
     ) -> None:
         with pytest.raises(ValueError, match="limit must be >= 1"):
             await hypothesis_repo.find_recent(limit=0)
+
+
+class TestFindAttestedSince:
+    async def test_find_attested_since_includes_an_old_claim_reattested_in_the_window(
+        self, backend: BackendFixture
+    ) -> None:
+        old = await backend.hypotheses.store(
+            content="old claim", embedding=_embedding(seed=1), created_at=1000
+        )
+        await _attest(backend, old.id, at=1000)
+        await _attest(backend, old.id, at=9000, oracle_id="sub:oracle-2")
+
+        attested = await backend.hypotheses.find_attested_since(5000, limit=10)
+
+        assert attested == [old]
+
+    async def test_find_attested_since_excludes_a_claim_last_attested_before_the_cutoff(
+        self, backend: BackendFixture
+    ) -> None:
+        stale = await backend.hypotheses.store(
+            content="stale claim", embedding=_embedding(seed=1), created_at=1000
+        )
+        await _attest(backend, stale.id, at=1000)
+        await _attest(backend, stale.id, at=4999)
+
+        attested = await backend.hypotheses.find_attested_since(5000, limit=10)
+
+        assert attested == []
+
+    async def test_find_attested_since_orders_by_latest_attestation(
+        self, backend: BackendFixture
+    ) -> None:
+        # Creation order and first-attestation order both run against the
+        # expected one, so neither can stand in for the latest attestation.
+        reattested = await backend.hypotheses.store(
+            content="reattested claim", embedding=_embedding(seed=1), created_at=1000
+        )
+        middle = await backend.hypotheses.store(
+            content="middle claim", embedding=_embedding(seed=2), created_at=2000
+        )
+        newest_created = await backend.hypotheses.store(
+            content="newest created claim", embedding=_embedding(seed=3), created_at=3000
+        )
+        await _attest(backend, reattested.id, at=1000)
+        await _attest(backend, middle.id, at=8000)
+        await _attest(backend, newest_created.id, at=7000)
+        await _attest(backend, reattested.id, at=9000)
+
+        attested = await backend.hypotheses.find_attested_since(0, limit=10)
+
+        assert attested == [reattested, middle, newest_created]
+
+    async def test_find_attested_since_cutoff_is_inclusive(self, backend: BackendFixture) -> None:
+        on_cutoff = await backend.hypotheses.store(
+            content="claim on the cutoff", embedding=_embedding(seed=1), created_at=1000
+        )
+        await _attest(backend, on_cutoff.id, at=5000)
+
+        attested = await backend.hypotheses.find_attested_since(5000, limit=10)
+
+        assert attested == [on_cutoff]
+
+    async def test_find_attested_since_excludes_a_never_attested_claim(
+        self, backend: BackendFixture
+    ) -> None:
+        attested_claim = await backend.hypotheses.store(
+            content="attested claim", embedding=_embedding(seed=1), created_at=1000
+        )
+        await backend.hypotheses.store(
+            content="never attested claim", embedding=_embedding(seed=2), created_at=9000
+        )
+        await _attest(backend, attested_claim.id, at=5000)
+
+        attested = await backend.hypotheses.find_attested_since(0, limit=10)
+
+        assert attested == [attested_claim]
+
+    async def test_find_attested_since_bounded_by_limit(self, backend: BackendFixture) -> None:
+        stored = [
+            await backend.hypotheses.store(
+                content=f"claim {i}", embedding=_embedding(seed=i), created_at=1000
+            )
+            for i in range(3)
+        ]
+        for claim, at in zip(stored, (5000, 6000, 7000), strict=True):
+            await _attest(backend, claim.id, at=at)
+
+        attested = await backend.hypotheses.find_attested_since(0, limit=2)
+
+        assert attested == [stored[2], stored[1]]
+
+    async def test_find_attested_since_breaks_latest_attestation_ties_by_id_ascending(
+        self, backend: BackendFixture
+    ) -> None:
+        stored = [
+            await backend.hypotheses.store(
+                content=f"tied claim {i}", embedding=_embedding(seed=i), created_at=1000 * i
+            )
+            for i in range(3)
+        ]
+        for claim in stored:
+            await _attest(backend, claim.id, at=5000)
+
+        attested = await backend.hypotheses.find_attested_since(0, limit=10)
+
+        assert [r.id for r in attested] == sorted(r.id for r in stored)
+
+    async def test_find_attested_since_rejects_non_positive_limit(
+        self, backend: BackendFixture
+    ) -> None:
+        with pytest.raises(ValueError, match="limit must be >= 1"):
+            await backend.hypotheses.find_attested_since(0, limit=0)
 
 
 class TestSearch:
@@ -701,6 +838,15 @@ class TestStorageError:
         await sabotage_connection()
         with pytest.raises(StorageError):
             await hypothesis_repo.find_recent(limit=10)
+
+    async def test_find_attested_since_raises(
+        self,
+        sabotage_connection: Callable[[], Awaitable[None]],
+        hypothesis_repo: HypothesisRepository,
+    ) -> None:
+        await sabotage_connection()
+        with pytest.raises(StorageError):
+            await hypothesis_repo.find_attested_since(0, limit=10)
 
     async def test_search_raises(
         self,

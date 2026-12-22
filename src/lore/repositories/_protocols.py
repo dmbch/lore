@@ -59,6 +59,18 @@ class HypothesisRepository(Protocol):
         """
         ...
 
+    async def find_attested_since(self, cutoff: int, *, limit: int) -> list[HypothesisRecord]:
+        """Return up to ``limit`` hypotheses whose latest attestation is at or after ``cutoff``.
+
+        ``cutoff`` is an absolute timestamp in seconds, inclusive. Only the
+        newest ledger row of a hypothesis decides, whatever its oracle, so
+        an old claim attested again inside the window is included and a
+        never-attested one is not. Ordered by that latest timestamp
+        descending, ties broken by ``id`` ascending for determinism.
+        ``limit`` must be >= 1; raises ``ValueError`` otherwise.
+        """
+        ...
+
     async def search(
         self,
         *,

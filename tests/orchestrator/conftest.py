@@ -127,6 +127,9 @@ class StubHypotheses:
             raise NotImplementedError
         return self._recent[:limit]
 
+    async def find_attested_since(self, cutoff: int, *, limit: int) -> list[HypothesisRecord]:
+        raise NotImplementedError
+
     async def search(
         self,
         *,

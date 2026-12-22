@@ -112,6 +112,10 @@ class _OverlapTrackingHypotheses:
         del limit
         raise NotImplementedError
 
+    async def find_attested_since(self, cutoff: int, *, limit: int) -> list[HypothesisRecord]:
+        del cutoff, limit
+        raise NotImplementedError
+
     async def search(
         self,
         *,
@@ -152,6 +156,10 @@ class _KeywordRecordingHypotheses:
 
     async def find_recent(self, *, limit: int) -> list[HypothesisRecord]:
         del limit
+        raise NotImplementedError
+
+    async def find_attested_since(self, cutoff: int, *, limit: int) -> list[HypothesisRecord]:
+        del cutoff, limit
         raise NotImplementedError
 
     async def search(
