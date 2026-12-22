@@ -8,6 +8,9 @@ from pydantic import ValidationError
 from lore.domain._types import (
     ArchivistInput,
     ArchivistOutput,
+    ClaimList,
+    ClaimRow,
+    ClaimWindow,
     ConsultLoreRequest,
     ConsultLoreResponse,
     FrontierEntry,
@@ -778,3 +781,72 @@ class TestFrontierEntry:
         assert _valid_frontier_entry(uncertainty=1.0).uncertainty == 1.0
         assert _valid_frontier_entry(c_herd=-1.0).c_herd == -1.0
         assert _valid_frontier_entry(c_herd=1.0).c_herd == 1.0
+
+
+def _valid_claim_row(**overrides: object) -> ClaimRow:
+    defaults: dict[str, object] = {
+        "id": "hyp-001",
+        "content": "Service X switched to gRPC in Q3",
+        "c_herd": 0.4,
+        "contested": 0.2,
+        "oracle_count": 3,
+        "last_attested": date(2023, 11, 14),
+        "mine": False,
+    }
+    defaults.update(overrides)
+    return ClaimRow(**defaults)  # pyright: ignore[reportArgumentType] - overrides are untyped so a test can pass an invalid value
+
+
+class TestClaimRow:
+    """ClaimRow: one claim in the list, with its herd state and the viewer's stake."""
+
+    def test_claim_row_rejects_negative_contested_share(self) -> None:
+        # Disagreement cancels certainty or it does not: it never adds any.
+        with pytest.raises(ValidationError, match="contested"):
+            _valid_claim_row(contested=-0.1)
+
+    def test_claim_row_rejects_contested_share_above_one(self) -> None:
+        with pytest.raises(ValidationError, match="contested"):
+            _valid_claim_row(contested=1.1)
+
+    def test_claim_row_accepts_a_zero_contested_share(self) -> None:
+        assert _valid_claim_row(contested=0.0).contested == 0.0
+
+    def test_claim_row_rejects_a_claim_never_attested(self) -> None:
+        # The list holds attested claims only.
+        with pytest.raises(ValidationError, match="last_attested"):
+            _valid_claim_row(last_attested=None)
+
+    def test_claim_row_rejects_a_truthy_non_bool_for_mine(self) -> None:
+        # Strict mode: an attestation count is not an answer to "is it mine".
+        with pytest.raises(ValidationError, match="mine"):
+            _valid_claim_row(mine=1)
+
+    def test_claim_row_is_frozen(self) -> None:
+        row = _valid_claim_row()
+        with pytest.raises(ValidationError, match="frozen"):
+            row.mine = True  # pyright: ignore[reportAttributeAccessIssue] - assigning to a frozen model is the behavior under test
+
+
+class TestClaimWindow:
+    """ClaimWindow: the time windows the claim list offers, a closed set."""
+
+    def test_claim_window_rejects_an_unknown_window(self) -> None:
+        with pytest.raises(ValueError, match="year"):
+            ClaimWindow("year")
+
+    def test_claim_window_wire_values_are_the_five_windows(self) -> None:
+        # The UI sends these strings; renaming one breaks the dropdown.
+        assert [w.value for w in ClaimWindow] == ["day", "week", "month", "half_life", "all"]
+
+
+class TestClaimList:
+    """ClaimList: the list backend's answer, echoing the request it answered."""
+
+    def test_claim_list_rejects_an_unknown_window(self) -> None:
+        # Validated as JSON, where strict mode lets a string stand for a window:
+        # the rejection is the unknown window, not the string.
+        with pytest.raises(ValidationError, match="since"):
+            ClaimList.model_validate_json(
+                '{"since": "year", "query": "", "rows": [], "capped": false}'
+            )
