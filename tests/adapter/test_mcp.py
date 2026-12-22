@@ -29,6 +29,8 @@ from lore.orchestrator import Orchestrator
 from lore.prompts import load_prompt
 
 _COMPLETE_TOML = Path(__file__).parents[1] / "fixtures" / "lore_complete.toml"
+_AUTH_FAILED = "authentication failed: access token has no usable 'iss' and 'sub' claims"
+_ISS = "https://idp.example.com"
 
 
 @asynccontextmanager
@@ -286,14 +288,15 @@ async def test_tool_uses_default_oracle_id_without_auth(
 async def test_tool_extracts_oracle_id_from_access_token(
     wired_server: FastMCP[Orchestrator], mock_orchestrator: AsyncMock
 ) -> None:
-    """When an access token is present, oracle_id comes from the 'sub' claim."""
+    """When an access token is present, oracle_id is the UUIDv5 of its
+    'iss' and 'sub' claims."""
     fake_token = MagicMock()
-    fake_token.claims = {"sub": "oracle-42"}
+    fake_token.claims = {"iss": _ISS, "sub": "oracle-42"}
     with patch("lore.adapter._middleware.get_access_token", return_value=fake_token):
         await _call_tool(wired_server, "consult", {"question": "who am I?"})
     call_args = mock_orchestrator.consult.call_args
     oracle_id = call_args.kwargs["oracle_id"]
-    assert oracle_id == "oracle-42"
+    assert oracle_id == "e2b141d8-88cd-5064-83cd-eedcf6813813"
 
 
 async def test_oracle_identity_does_not_outlive_its_tool_call(
@@ -316,7 +319,7 @@ async def test_oracle_identity_does_not_outlive_its_tool_call(
     wired_server.resource("state://oracle-id")(probe_oracle_id)
 
     fake_token = MagicMock()
-    fake_token.claims = {"sub": "oracle-42"}
+    fake_token.claims = {"iss": _ISS, "sub": "oracle-42"}
     async with Client(wired_server, mode="legacy") as client:
         with patch("lore.adapter._middleware.get_access_token", return_value=fake_token):
             await client.call_tool("consult", {"question": "who am I?"})
@@ -402,7 +405,7 @@ async def test_consult_masks_internal_errors(
 async def test_consult_auth_failure_is_constant_message(
     wired_server: FastMCP[Orchestrator],
 ) -> None:
-    """A token without a usable ``sub`` fails with one constant message.
+    """A token without usable ``iss`` and ``sub`` fails with one constant message.
 
     The wire message is a constant, so nothing token-derived can leak
     through its shape.
@@ -414,7 +417,7 @@ async def test_consult_auth_failure_is_constant_message(
         pytest.raises(ToolError) as exc_info,
     ):
         await _call_tool(wired_server, "consult", {"question": "who am I?"})
-    assert str(exc_info.value) == "authentication failed: access token has no usable 'sub' claim"
+    assert str(exc_info.value) == _AUTH_FAILED
 
 
 @pytest.mark.parametrize(
@@ -638,7 +641,7 @@ async def test_token_with_non_string_sub_claim_raises_tool_error(
     ``sub``, is pinned by ``test_consult_auth_failure_is_constant_message``).
     """
     fake_token = MagicMock()
-    fake_token.claims = {"sub": 12345}
+    fake_token.claims = {"iss": _ISS, "sub": 12345}
     with (
         patch("lore.adapter._middleware.get_access_token", return_value=fake_token),
         pytest.raises(ToolError, match="authentication failed"),
@@ -693,25 +696,23 @@ async def test_hypothesis_with_zero_confidence_reaches_orchestrator(
 
 
 @pytest.mark.parametrize("sub", ["_local", "_transfer"])
-async def test_synthetic_namespace_sub_rejected(
+async def test_synthetic_named_sub_never_reaches_a_synthetic_oracle(
     wired_server: FastMCP[Orchestrator], mock_orchestrator: AsyncMock, sub: str
 ) -> None:
-    """An IdP-issued ``_*`` sub is refused before the orchestrator runs.
+    """An IdP-issued ``_*`` sub reaches the orchestrator as a UUID.
 
-    The synthetic namespace is reserved: a token's ``_local`` would silently
-    merge with the unauthenticated local oracle, and ``_transfer`` would write
-    full-credibility attestations. The identity middleware closes both at the
-    boundary; the Recorder's ``_transfer`` guard stays as defense-in-depth.
+    The synthetic namespace is reserved: a token's ``_local`` must not merge
+    with the unauthenticated local oracle, and ``_transfer`` must not write
+    full-credibility attestations. No UUID starts with ``_``, so the derived
+    id closes both; the Recorder's ``_transfer`` guard stays as
+    defense-in-depth.
     """
     fake_token = MagicMock()
-    fake_token.claims = {"sub": sub}
-    with (
-        patch("lore.adapter._middleware.get_access_token", return_value=fake_token),
-        pytest.raises(ToolError) as exc_info,
-    ):
+    fake_token.claims = {"iss": _ISS, "sub": sub}
+    with patch("lore.adapter._middleware.get_access_token", return_value=fake_token):
         await _call_tool(wired_server, "consult", {"question": "who am I?"})
-    assert str(exc_info.value) == "authentication failed: access token has no usable 'sub' claim"
-    mock_orchestrator.consult.assert_not_called()
+    oracle_id = mock_orchestrator.consult.call_args.kwargs["oracle_id"]
+    assert not oracle_id.startswith("_")
 
 
 async def test_empty_sub_rejected(
@@ -720,13 +721,13 @@ async def test_empty_sub_rejected(
     """An empty ``sub`` is refused with the same constant message, never a
     masked 500 downstream."""
     fake_token = MagicMock()
-    fake_token.claims = {"sub": ""}
+    fake_token.claims = {"iss": _ISS, "sub": ""}
     with (
         patch("lore.adapter._middleware.get_access_token", return_value=fake_token),
         pytest.raises(ToolError) as exc_info,
     ):
         await _call_tool(wired_server, "consult", {"question": "who am I?"})
-    assert str(exc_info.value) == "authentication failed: access token has no usable 'sub' claim"
+    assert str(exc_info.value) == _AUTH_FAILED
     mock_orchestrator.consult.assert_not_called()
 
 

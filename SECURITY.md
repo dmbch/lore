@@ -71,15 +71,16 @@ In scope (Lore's responsibility):
   API keys pass from the environment to LiteLLM without Lore reading, storing, or logging
   them, and client-facing errors are scrubbed to a correlation ID;
 - the published image and its build provenance (below);
-- honoring `[auth] required` as a startup fail-fast when OIDC is absent, and rejecting
-  IdP-claimed identities in the reserved `_*` namespace.
+- honoring `[auth] required` as a startup fail-fast when OIDC is absent, and naming
+  authenticated oracles by a UUIDv5 of `iss` and `sub`, so no IdP-claimed name can spell
+  an identity in the reserved `_*` namespace.
 
 Delegated by design (out of scope for Lore, in scope for your deployment):
 
-- **Authentication and Sybil resistance.** Lore trusts the `sub` claim from your IdP.
-  Identity assurance, MFA, and one-human-one-account are the IdP's job. Running HTTP with
-  no auth anywhere is a misconfiguration, not a Lore flaw; set `[auth] required = true`
-  and startup refuses it.
+- **Authentication and Sybil resistance.** Lore trusts the `iss` and `sub` claims of a
+  token your IdP signed. Identity assurance, MFA, and one-human-one-account are the IdP's
+  job. Running HTTP with no auth anywhere is a misconfiguration, not a Lore flaw; set
+  `[auth] required = true` and startup refuses it.
 - **TLS, rate limiting, and DoS protection.** These live at your edge proxy, the right
   vantage point. Lore emits no per-oracle traffic counters and returns opaque 5xx under
   backpressure on purpose.

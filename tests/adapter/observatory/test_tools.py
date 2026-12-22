@@ -305,16 +305,17 @@ async def test_claims_tool_receives_the_token_identity_through_the_server_stack(
     settings: LoreSettings,
 ) -> None:
     """App-tool calls pass ``OracleIdentityMiddleware`` like any tool call: on
-    the composed server, the token's ``sub`` is the oracle the list is for."""
+    the composed server, the id derived from the token's ``iss`` and ``sub``
+    is the oracle the list is for."""
     orchestrator = _echoing_orchestrator()
     server = create_server(settings=settings, system=partial(_system, orchestrator))
     token = MagicMock()
-    token.claims = {"sub": "oracle-42"}
+    token.claims = {"iss": "https://idp.example.com", "sub": "oracle-42"}
 
     async with Client(server) as client:
         with patch("lore.adapter._middleware.get_access_token", return_value=token):
             await client.call_tool("_observe_claims", {"since": "month"})
 
     orchestrator.claims.assert_awaited_once_with(
-        oracle_id="oracle-42", since=ClaimWindow.MONTH, query=""
+        oracle_id="e2b141d8-88cd-5064-83cd-eedcf6813813", since=ClaimWindow.MONTH, query=""
     )

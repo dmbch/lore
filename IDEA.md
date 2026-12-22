@@ -54,7 +54,7 @@ An append-only, immutable table. Each row records ten fields:
 
 - `id`: unique identifier for this attestation.
 - `hypothesis_id`: the hypothesis being attested.
-- `oracle_id`: who attested.
+- `oracle_id`: who attested. A pseudonym: a UUIDv5 of the identity provider's issuer and subject, never the provider's own name for the oracle. The synthetic `_local` and `_transfer` are the only ids outside that form.
 - `correlation_id`: ties all attestations from a single `consult` call together for traceability.
 - `timestamp`: when (integer seconds, absolute).
 - `t_oracle`: the oracle's trust score in [0, 1] at write time.
@@ -109,7 +109,7 @@ The effective discount P_effective = M x t_oracle enters Jøsang's trust discoun
 - **Fresh-hypothesis attack.** A malicious oracle submitting extreme confidence on a fresh hypothesis is absorbed at quarter strength. One bullet, diminishing damage, self-correcting as honest oracles compound against it.
 - **Bandwagon farming.** An oracle rubber-stamping settled hypotheses earns almost nothing: the information factor shrinks toward zero as the herd settles, and the exact zero is the dogmatic limit the system itself never builds.
 - **Trust exploitation.** An oracle who builds high trust through genuine contribution and then spends it on a bad claim gets one high-trust attestation before the herd corrects the hypothesis and the oracle's own trust drops.
-- **Sybil attacks.** Delegated to the authentication layer. The math assumes authenticated identity; the IdP provides it.
+- **Sybil attacks.** Delegated to the authentication layer. The math assumes authenticated identity; the IdP provides it, and one oracle is one (issuer, subject) pair.
 
 See [logic.md](docs/logic.md) for the full formalism and security analysis.
 

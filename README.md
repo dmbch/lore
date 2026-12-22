@@ -83,7 +83,7 @@ docker run --rm \
   ghcr.io/dmbch/lore:latest
 ```
 
-Oracle identity comes from the IdP `sub` claim. Without `OIDC_URL`, every request runs as the synthetic `_local` identity, correct for stdio and for HTTP behind a proxy that authenticates upstream.
+Oracle identity is a UUIDv5 of the token's `iss` and `sub` claims: a pseudonym, recomputable by anyone holding the user directory. Without `OIDC_URL`, every request runs as the synthetic `_local` identity, correct for stdio and for HTTP behind a proxy that authenticates upstream.
 
 Query parameters on `OIDC_URL` (e.g. `?hd=example.com`) are forwarded verbatim to the IdP's authorize endpoint. They shape the sign-in page; they restrict nobody. `hd=example.com` preselects a Google Workspace domain, and Lore does not check the resulting token for it. Who may log in is decided at the IdP: restrict users or domains there (Google: an Internal client; Entra ID, Okta, Keycloak: tenant or app assignment).
 
@@ -394,7 +394,7 @@ See the [OTel Python SDK environment variables reference](https://opentelemetry.
 
 #### Redacting `oracle_id`
 
-Lore emits `oracle_id` (the IdP `sub` claim) on spans and structured logs without transformation. To redact it before it reaches a third-party APM, configure the OTel collector's `attributes` processor at the export boundary:
+Lore emits `oracle_id` (a UUIDv5 of the token's `iss` and `sub` claims, or `_local`) on spans and structured logs without transformation. FastMCP's own request span additionally carries the token's raw `sub` claim as `enduser.id`. To redact both before they reach a third-party APM, configure the OTel collector's `attributes` processor at the export boundary:
 
 ```yaml
 processors:
@@ -402,9 +402,11 @@ processors:
     actions:
       - key: oracle_id
         action: hash   # or: action: delete
+      - key: enduser.id
+        action: hash
 ```
 
-The ledger and provenance tables always store the raw value; redaction applies only to telemetry export.
+The ledger and provenance tables always store the unredacted `oracle_id`; redaction applies only to telemetry export.
 
 ## Development
 
