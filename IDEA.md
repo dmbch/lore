@@ -128,7 +128,7 @@ Unattested knowledge drifts back toward ignorance. Each attestation decays indiv
 
 ## The Interface
 
-Two MCP tools: `consult`, the epistemic interface, and `observe`, a read-only view of the uncertainty frontier. The epistemic write interface is still exactly one tool.
+Two MCP tools: `consult`, the epistemic interface, and `observe`, a read-only window into the archive. The epistemic write interface is still exactly one tool.
 
 ### `consult`
 
