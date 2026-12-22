@@ -1,8 +1,8 @@
 """Orchestrator: the consult execution loop.
 
 ``consult`` wires the five stages: interpret, retrieve, reason, validate,
-record, each implemented in its own module. ``frontier`` is the read-only
-observe path over the same session machinery.
+record, each implemented in its own module. ``frontier`` and ``claims`` are
+the read-only observe paths over the same session machinery.
 """
 
 import asyncio
@@ -14,6 +14,8 @@ import structlog
 from pydantic import ValidationError
 
 from lore.domain import (
+    ClaimList,
+    ClaimWindow,
     ConsultLoreRequest,
     ConsultLoreResponse,
     DomainInvariantError,
@@ -27,6 +29,7 @@ from lore.telemetry import start_span
 
 from ._interpret import interpret
 from ._observe import FRONTIER_LIMIT
+from ._observe import claims as list_claims
 from ._observe import frontier as compute_frontier
 from ._reason import reason
 from ._record import record
@@ -232,5 +235,30 @@ class Orchestrator:
         except ValidationError as exc:
             # Same masking contract as consult: FrontierEntry construction is
             # internal, never client input.
+            msg = "internal domain model construction failed: a lore bug, not client input"
+            raise DomainInvariantError(msg) from exc
+
+    async def claims(self, *, oracle_id: str, since: ClaimWindow, query: str = "") -> ClaimList:
+        """Return the claims last attested inside the `since` window, as `oracle_id` sees them.
+
+        The span carries the window and the oracle id, as consult's does. The
+        query is the oracle's own words and stays out of telemetry.
+        """
+        try:
+            with start_span("lore.claims", since=since.value, oracle_id=oracle_id):
+                t_now = int(time.time())
+                async with self._pool.session() as repos:
+                    return await list_claims(
+                        viewer=oracle_id,
+                        since=since,
+                        repos=repos,
+                        math=self._math,
+                        settings=self._settings,
+                        t_now=t_now,
+                        query=query,
+                    )
+        except ValidationError as exc:
+            # Same masking contract as consult: ClaimRow and ClaimList
+            # construction is internal, never client input.
             msg = "internal domain model construction failed: a lore bug, not client input"
             raise DomainInvariantError(msg) from exc
