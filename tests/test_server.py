@@ -2,6 +2,7 @@
 
 import os
 from pathlib import Path
+from typing import cast
 from unittest.mock import patch
 
 import pytest
@@ -11,9 +12,19 @@ from starlette.testclient import TestClient
 
 from lore.config import LoreSettings, load_settings
 from lore.domain import StorageError
-from lore.repositories import RepositoryPool
+from lore.providers import resolve_dimensions
+from lore.repositories import (
+    AttestationRecord,
+    RepositoryPool,
+    RequestRecord,
+    connect,
+    generate_id,
+    run_migrations,
+)
 
 _COMPLETE_TOML = Path(__file__).parent / "fixtures" / "lore_complete.toml"
+
+_SEEDED_AT = 1_700_000_000
 
 # Apply the opt-in ``reset_telemetry`` fixture (tests/conftest.py) to every
 # test in this module: the factory tests call ``server()``, whose
@@ -34,6 +45,17 @@ def _model_visible(tools: list[Tool]) -> list[str]:
         for tool in tools
         if "model" in (tool.meta or {}).get("ui", {}).get("visibility", ["model", "app"])
     ]
+
+
+def _tool_references(tree: object) -> list[str]:
+    """The tool named by every tool-call action under ``tree``, depth first."""
+    if isinstance(tree, dict):
+        node = cast("dict[str, object]", tree)
+        own = [str(node["tool"])] if node.get("action") == "toolCall" else []
+        return own + [name for value in node.values() for name in _tool_references(value)]
+    if isinstance(tree, list):
+        return [name for item in cast("list[object]", tree) for name in _tool_references(item)]
+    return []
 
 
 def _settings_for(db_path: Path) -> LoreSettings:
@@ -255,6 +277,84 @@ async def test_server_factory_survives_sequential_client_sessions(
             async with Client(instance) as client:
                 tools = await client.list_tools()
             assert _model_visible(tools) == ["consult", "observe"]
+
+
+async def test_every_tool_reference_in_the_observe_payload_names_a_listed_tool(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The UI can call a backend only by a name the server lists: any other
+    reference fails in the host with "Unknown tool", and the list stops updating.
+    """
+    from lore.server import server
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "lore.toml").write_text(_COMPLETE_TOML.read_text())
+    env = {"DATABASE_URL": f"sqlite:///{tmp_path / 'test.db'}"}
+    with patch.dict(os.environ, env, clear=True):
+        async with Client(server()) as client:
+            listed = {tool.name for tool in await client.list_tools()}
+            opened = await client.call_tool("observe", {})
+
+    referenced = _tool_references(opened.structured_content)
+    assert referenced
+    assert [name for name in referenced if name not in listed] == []
+
+
+async def _seed_attested_claims(settings: LoreSettings, *contents: str) -> None:
+    """Store each claim with one ledger row, before any server opens the database."""
+    dim = resolve_dimensions(settings)
+    run_migrations(settings=settings, embedding_dim=dim)
+    pool = await connect(settings)
+    try:
+        async with pool.transaction() as repos:
+            for content in contents:
+                correlation_id = generate_id()
+                await repos.requests.store(
+                    RequestRecord(id=correlation_id, oracle_id="sub:oracle-1", timestamp=_SEEDED_AT)
+                )
+                claim = await repos.hypotheses.store(
+                    content=content, embedding=[1.0 / dim] * dim, created_at=_SEEDED_AT
+                )
+                await repos.attestations.append(
+                    AttestationRecord(
+                        id=generate_id(),
+                        hypothesis_id=claim.id,
+                        oracle_id="sub:oracle-1",
+                        correlation_id=correlation_id,
+                        timestamp=_SEEDED_AT,
+                        t_oracle=0.5,
+                        c_oracle_raw=0.5,
+                        c_oracle_discounted=0.25,
+                        c_herd=0.25,
+                        n_oracle_prior=0,
+                    )
+                )
+    finally:
+        await pool.close()
+
+
+async def test_claims_backend_echoes_the_request_it_answered_from_the_archive(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The UI shows an answer only if its echoed window and query are the ones
+    it last sent, so both must come back verbatim through the whole stack.
+    """
+    from lore.server import server
+
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "lore.toml").write_text(_COMPLETE_TOML.read_text())
+    db_path = tmp_path / "test.db"
+    await _seed_attested_claims(_settings_for(db_path), "The gateway retries twice", "Water is wet")
+    env = {"DATABASE_URL": f"sqlite:///{db_path}"}
+    with patch.dict(os.environ, env, clear=True):
+        async with Client(server()) as client:
+            request = {"since": "all", "query": " GATEWAY "}
+            answer = await client.call_tool("_observe_claims", request)
+
+    claims = answer.structured_content
+    assert claims is not None
+    assert {key: claims[key] for key in request} == request
+    assert [row["content"] for row in claims["rows"]] == ["The gateway retries twice"]
 
 
 def test_server_factory_wires_ready_probe_to_pool_lifetime(
