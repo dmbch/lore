@@ -34,23 +34,32 @@ Behaviors that are specified and pinned by nothing:
   frontier. One case: a settled plus a contested hypothesis, judge asserts
   the contested one is flagged. Metered.
 
-## Observatory: split the frontier by cause
+## Observatory: claim detail and the chat hand-off
 
-The spike shipped one entry tool (`observe`), one app-scoped backend tool
-(`_observe_frontier`), and one table. The epistemics are otherwise invisible: the
-oracle sees one answer string.
+`observe` opens one claim list over one app-scoped backend
+(`_observe_claims`): search, a time window, Mine, sortable columns, with
+contested as a number per claim.
 
-**Next.** Split the frontier into unexplored (low maturity), stale (decay
-winning), and contested (ECBF cancellation): same uncertainty, three
-different oracle actions, all derivable today. Extract the epistemic-snapshot
-loop first; it is duplicated in `retrieve.enrich` and `observe.frontier`.
-The frontier is bounded by recency (`FRONTIER_LIMIT = 25`); an archive-wide
-one still needs a bound.
+**Next.** A row opens its attestation history; then a claim can be sent into
+the chat. After that, thin (low maturity) and stale (decay winning) as
+readouts beside contested. The list holds the 500 most recently attested
+claims of a window and search covers that window only; archive-wide search
+needs hybrid retrieval and a bound.
 
 **Constraints.** App-scoped tools are the API; no REST from the iframe. No
 app tool takes an `oracle_id`: identity flows from the token. The surface is
 read-only. No public oracle-trust views: a leaderboard turns an epistemic
 instrument into a performance metric.
+
+## Schema prose outside the contract
+
+The docstrings of `ClaimWindow`, `ClaimRow`, and `ClaimList` reach the
+`_observe_claims` schema as descriptions, and a host that lists app-only
+tools shows them to a model. The contract is meant to be the one home of
+client-facing prose.
+
+**Next.** Decide whether the contract gains field entries for backend tools
+or the schema drops the descriptions.
 
 ## Spend guard asks on keyless spellings
 
