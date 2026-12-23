@@ -86,14 +86,8 @@ def create_server(
     )
 
     register_consult_tool(server=server, settings=settings, contract=contract)
-    register_consult_prompt(server=server, settings=settings)
-    server.add_provider(
-        build_observatory(
-            description=contract.tools.observe.description,
-            claims_description=contract.tools.observe_claims.description,
-            settings=settings,
-        )
-    )
+    register_consult_prompt(server=server, settings=settings, contract=contract)
+    server.add_provider(build_observatory(contract=contract, settings=settings))
     register_healthchecks(server=server, health_probe=health_probe)
 
     # Identity is cross-cutting: every tool call resolves its oracle here,

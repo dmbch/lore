@@ -30,16 +30,12 @@ from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.tools import ToolResult
 
+from lore.adapter._contract import ServerContract, load_server_contract
 from lore.adapter._observatory import build_observatory
 from lore.adapter._server import create_server
 from lore.config import LoreSettings, load_settings
 from lore.domain import ClaimList, ClaimRow, ClaimWindow, StorageError
 from lore.orchestrator import Orchestrator
-
-# Stand-in for the contract's observe blurb: injected into build_observatory the
-# way create_server threads contract.tools.observe.description at runtime.
-_DESCRIPTION = "Show the claim list: what the herd holds. Call when the user asks to see it."
-_CLAIMS_DESCRIPTION = "Backend for the claim list. Call observe."
 
 _COMPLETE_TOML = Path(__file__).parents[2] / "fixtures" / "lore_complete.toml"
 
@@ -50,12 +46,12 @@ def settings() -> LoreSettings:
         return load_settings(toml_path=_COMPLETE_TOML)
 
 
+def _contract(settings: LoreSettings) -> ServerContract:
+    return load_server_contract(settings.prompts.contract)
+
+
 def _app(settings: LoreSettings) -> FastMCPApp:
-    return build_observatory(
-        description=_DESCRIPTION,
-        claims_description=_CLAIMS_DESCRIPTION,
-        settings=settings,
-    )
+    return build_observatory(contract=_contract(settings), settings=settings)
 
 
 def _row(content: str) -> ClaimRow:
@@ -86,7 +82,7 @@ async def test_observe_tool_description_addresses_the_model(settings: LoreSettin
 
     observe = next(t for t in await server.list_tools() if t.name == "observe")
 
-    assert observe.description == _DESCRIPTION
+    assert observe.description == _contract(settings).tools.observe.description
 
 
 class _StashOracle(Middleware):
@@ -198,7 +194,7 @@ async def test_claims_tool_description_is_curated_not_the_docstring(settings: Lo
     tools = await _app(settings)._list_tools()  # pyright: ignore[reportPrivateUsage]
     claims = next(t for t in tools if t.name == "_observe_claims")
 
-    assert claims.description == _CLAIMS_DESCRIPTION
+    assert claims.description == _contract(settings).tools.observe_claims.description
 
 
 async def test_claims_tool_answers_for_the_calling_oracle(settings: LoreSettings) -> None:

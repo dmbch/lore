@@ -8,7 +8,7 @@ from fastmcp.exceptions import ToolError
 from opentelemetry import trace as otel_trace
 from pydantic import Field, ValidationError
 
-from lore.adapter._contract import CONSULT_TOOL, ServerContract
+from lore.adapter._contract import ServerContract
 from lore.adapter._identity import require_oracle_id
 from lore.adapter._system import require_orchestrator
 from lore.domain import ConsultLoreRequest, ConsultLoreResponse
@@ -26,7 +26,7 @@ def register_consult_tool(
     tool = contract.tools.consult
     fields = tool.fields
 
-    @server.tool(name=CONSULT_TOOL, description=tool.description)
+    @server.tool(name=tool.name, description=tool.description)
     async def consult(
         ctx: Context,
         question: Annotated[
@@ -87,18 +87,20 @@ def register_consult_tool(
     _ = consult
 
 
-def register_consult_prompt(*, server: FastMCP[Orchestrator], settings: LoreSettings) -> None:
+def register_consult_prompt(
+    *, server: FastMCP[Orchestrator], settings: LoreSettings, contract: ServerContract
+) -> None:
     """Register the ``consult`` MCP prompt: the invocable Scribe persona.
 
     Served as an MCP prompt so a user can fire it as a slash command
     (``/mcp__lore__consult``), landing the persona as a real conversation
     message: the strongest injection channel, where server ``instructions``
     are the weakest. The prompt and the tool deliberately share the
-    client-facing ``consult`` name.
+    client-facing ``consult`` name, so it registers under the tool's.
     """
     persona = load_prompt(settings.prompts.scribe)
 
-    @server.prompt(name=CONSULT_TOOL)
+    @server.prompt(name=contract.tools.consult.name)
     def consult() -> str:
         return persona
 

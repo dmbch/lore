@@ -5,10 +5,7 @@ from pathlib import Path
 
 import pytest
 
-from lore.adapter._contract import (
-    CONSULT_TOOL,
-    load_server_contract,
-)
+from lore.adapter._contract import load_server_contract
 
 # The consult tool's parameters, for building fixture markdown. The contract
 # models enforce this set; the tests only need the names to render sections.
@@ -29,7 +26,7 @@ def _valid(instructions: str = "server instructions", *, fields: tuple[str, ...]
         f"## tools\n"
         f"### observe\n#### description\nobserve description\n"
         f"### _observe_claims\n#### description\nclaims description\n"
-        f"### {CONSULT_TOOL}\n"
+        f"### consult\n"
         f"#### description\ntool description\n"
         f"{_fields_block(fields)}"
     )
@@ -55,6 +52,17 @@ def test_load_server_contract_builds_nested_contract(tmp_path: Path) -> None:
     assert contract.tools.observe_claims.description == "claims description"
 
 
+def test_load_server_contract_rejects_a_heading_that_misspells_the_wire_name(
+    tmp_path: Path,
+) -> None:
+    """A tool registers under its wire name with the prose of its entry, so
+    the heading must spell that name. ``observe_claims`` is the nearest miss:
+    the model's own field name, one underscore short of the tool's."""
+    text = _valid().replace("### _observe_claims\n", "### observe_claims\n")
+    with pytest.raises(ValueError, match="_observe_claims"):
+        load_server_contract(_write(tmp_path, text))
+
+
 def test_load_server_contract_rejects_multiple_servers(tmp_path: Path) -> None:
     text = _valid() + "# Second\n## instructions\nx\n"
     with pytest.raises(ValueError, match="exactly one server"):
@@ -71,13 +79,13 @@ def test_load_server_contract_rejects_missing_consult_tool(tmp_path: Path) -> No
         "# Lore\n## instructions\ni\n## tools\n"
         "### other\n#### description\nd\n#### fields\n##### x\ny\n"
     )
-    with pytest.raises(ValueError, match=CONSULT_TOOL):
+    with pytest.raises(ValueError, match="consult"):
         load_server_contract(_write(tmp_path, text))
 
 
 def test_load_server_contract_rejects_missing_observe_tool(tmp_path: Path) -> None:
     text = (
-        f"# Lore\n## instructions\ni\n## tools\n### {CONSULT_TOOL}\n"
+        f"# Lore\n## instructions\ni\n## tools\n### consult\n"
         f"#### description\nd\n{_fields_block(_FIELDS)}"
     )
     with pytest.raises(ValueError, match="observe"):
@@ -87,7 +95,7 @@ def test_load_server_contract_rejects_missing_observe_tool(tmp_path: Path) -> No
 def test_load_server_contract_rejects_missing_claims_backend_tool(tmp_path: Path) -> None:
     text = (
         f"# Lore\n## instructions\ni\n## tools\n### observe\n#### description\nd\n"
-        f"### {CONSULT_TOOL}\n#### description\nd\n{_fields_block(_FIELDS)}"
+        f"### consult\n#### description\nd\n{_fields_block(_FIELDS)}"
     )
     with pytest.raises(ValueError, match="_observe_claims"):
         load_server_contract(_write(tmp_path, text))
@@ -106,15 +114,15 @@ def test_load_server_contract_rejects_unknown_field(tmp_path: Path) -> None:
 
 def test_load_server_contract_rejects_duplicate_field(tmp_path: Path) -> None:
     text = (
-        f"# Lore\n## instructions\ni\n## tools\n### {CONSULT_TOOL}\n"
-        f"#### description\nd\n#### fields\n##### question\na\n##### question\nb\n"
+        "# Lore\n## instructions\ni\n## tools\n### consult\n"
+        "#### description\nd\n#### fields\n##### question\na\n##### question\nb\n"
     )
     with pytest.raises(ValueError, match="duplicate section title: 'question'"):
         load_server_contract(_write(tmp_path, text))
 
 
 def test_load_server_contract_rejects_duplicate_tool(tmp_path: Path) -> None:
-    text = _valid() + f"### {CONSULT_TOOL}\n#### description\nsecond\n{_fields_block(_FIELDS)}"
+    text = _valid() + f"### consult\n#### description\nsecond\n{_fields_block(_FIELDS)}"
     with pytest.raises(ValueError, match="duplicate section title: 'consult'"):
         load_server_contract(_write(tmp_path, text))
 
