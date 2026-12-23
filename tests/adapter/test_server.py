@@ -6,10 +6,7 @@ from unittest.mock import MagicMock, patch
 from fastmcp import FastMCP
 from fastmcp.tools import Tool
 
-from lore.adapter._contract import (
-    CONSULT_TOOL,
-    load_server_contract,
-)
+from lore.adapter._contract import load_server_contract
 from lore.adapter._server import create_server
 from lore.config import LoreSettings
 from lore.orchestrator import Orchestrator
@@ -71,7 +68,7 @@ async def test_tool_description_comes_from_contract(
 ) -> None:
     """The consult tool description is sourced from the contract file."""
     contract = load_server_contract(settings.prompts.contract)
-    consult = next(t for t in await _list_tools(server) if t.name == CONSULT_TOOL)
+    consult = next(t for t in await _list_tools(server) if t.name == "consult")
     assert consult.description == contract.tools.consult.description
 
 

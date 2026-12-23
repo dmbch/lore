@@ -27,28 +27,22 @@ from lore.adapter._system import require_orchestrator
 from lore.domain import ClaimList, ClaimWindow
 
 if TYPE_CHECKING:
+    from lore.adapter._contract import ServerContract
     from lore.config import LoreSettings
 
 _APP_NAME = "Observatory"
-# Backend tools are named ``_observe_<noun>``: the prefix marks plumbing behind
-# ``observe`` for any model whose host lists them despite the visibility.
-_CLAIMS_TOOL = "_observe_claims"
 _DEFAULT_WINDOW = ClaimWindow.MONTH
 
 
-def build_observatory(
-    *,
-    description: str,
-    claims_description: str,
-    settings: LoreSettings,
-) -> FastMCPApp:
+def build_observatory(*, contract: ServerContract, settings: LoreSettings) -> FastMCPApp:
     """Build the Observatory app: the ``observe`` entry point over its app-scoped backend.
 
-    ``description`` is the model-facing ``observe`` blurb. ``claims_description``
-    covers the backend tool: fastmcp lists app-only tools and leaves the
-    filtering to the host, so a model may read it. Both are sourced from the
-    MCP contract so all client-facing prose has one home.
+    Both tools register under the name and description of their contract
+    entry, so all client-facing prose has one home and a name cannot drift
+    from its prose. The backend's entry is model-facing too: fastmcp lists
+    app-only tools and leaves the filtering to the host, so a model may read it.
     """
+    entry, backend = contract.tools.observe, contract.tools.observe_claims
 
     # Closures over the settings. fastmcp route signatures: positional is the
     # library's shape. The query is bounded like a consult question, so its
@@ -71,9 +65,9 @@ def build_observatory(
         oracle_id = await require_oracle_id(ctx)
         orchestrator = require_orchestrator(ctx)
         opening = await orchestrator.claims(oracle_id=oracle_id, since=_DEFAULT_WINDOW)
-        return render_observatory(opening, settings=settings, claims_tool=_CLAIMS_TOOL)
+        return render_observatory(opening, settings=settings, claims_tool=backend.name)
 
     app = FastMCPApp(_APP_NAME)
-    app.tool(name=_CLAIMS_TOOL, description=claims_description)(claims)
-    app.ui(name="observe", description=description)(observe)
+    app.tool(name=backend.name, description=backend.description)(claims)
+    app.ui(name=entry.name, description=entry.description)(observe)
     return app
