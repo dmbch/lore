@@ -4,6 +4,7 @@ middleware that resolves it per tool call, and the tool-side read of it."""
 from functools import partial
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import mcp.types as mt
 import pytest
 import structlog
 from fastmcp import Client, FastMCP
@@ -11,16 +12,28 @@ from fastmcp.exceptions import ToolError
 from fastmcp.server.auth import AccessToken
 from fastmcp.server.auth.providers.jwt import JWTVerifier, RSAKeyPair
 from fastmcp.server.dependencies import get_context
+from fastmcp.server.middleware import MiddlewareContext
+from fastmcp.tools import ToolResult
 from fastmcp.utilities.tests import asgi_server
+from key_value.aio.stores.memory import MemoryStore
 from mcp.types import TextResourceContents
 
-from lore.adapter._identity import oracle_id_for, require_oracle_id
+from lore.adapter._identity import OracleIdentityMiddleware, oracle_id_for, require_oracle_id
 from lore.adapter._server import create_server
 from lore.config import LoreSettings
 from lore.orchestrator import Orchestrator
-from tests.adapter.conftest import AUTH_FAILED, ISS, call_tool, noop_system
+from tests.adapter.conftest import (
+    AUTH_FAILED,
+    ISS,
+    call_tool,
+    noop_system,
+    offline_discovery,
+    with_oidc,
+)
 
 ORACLE_42 = "e2b141d8-88cd-5064-83cd-eedcf6813813"
+UNAUTHENTICATED = "authentication failed: no access token"
+NO_CONTEXT = "internal error: no request context"
 
 
 def _token(claims: dict[str, object]) -> AccessToken:
@@ -125,27 +138,29 @@ async def test_rejection_logs_what_is_wrong_with_a_claim_and_never_its_value(
         pytest.param({"iss": ISS}, id="missing-sub"),
     ],
 )
-async def test_app_tool_call_with_unusable_claims_is_rejected(
+async def test_every_tool_call_with_unusable_claims_is_rejected(
     settings: LoreSettings, claims: dict[str, object]
 ) -> None:
-    """The observatory UI calls app-only tools directly, so a real dispatch of
-    each must pass the same identity gate as ``consult``.
+    """Every tool passes the same identity gate, the app-only ones the
+    observatory UI calls directly included.
 
-    The tools come from the server's own list: whichever backend tools exist
-    are covered, none by name.
+    The tools come from the server's own list: whichever exist are covered,
+    none by name.
     """
     orchestrator = AsyncMock(spec=Orchestrator)
     server = create_server(settings=settings, system=partial(noop_system, orchestrator))
     outcomes: dict[str, str] = {}
 
     async with Client(server) as client:
+        tools = await client.list_tools()
+        names = [tool.name for tool in tools]
         app_only = [
             tool.name
-            for tool in await client.list_tools()
+            for tool in tools
             if (tool.meta or {}).get("ui", {}).get("visibility") == ["app"]
         ]
         with patch("lore.adapter._identity.get_access_token", return_value=_token(claims)):
-            for name in app_only:
+            for name in names:
                 # No arguments on purpose: the gate fires before fastmcp
                 # validates them, so a tool with required arguments is
                 # rejected the same way. Outcomes are collected, not raised
@@ -157,8 +172,8 @@ async def test_app_tool_call_with_unusable_claims_is_rejected(
                 else:
                     outcomes[name] = "not rejected"
 
-    assert app_only, "the server lists no app-only tool: nothing was checked"
-    assert outcomes == dict.fromkeys(app_only, AUTH_FAILED)
+    assert app_only, "the server lists no app-only tool: the UI's backend went unchecked"
+    assert outcomes == dict.fromkeys(names, AUTH_FAILED)
     assert orchestrator.mock_calls == []
 
 
@@ -196,7 +211,10 @@ async def test_oracle_identity_does_not_outlive_its_tool_call(
     """
 
     async def probe_oracle_id() -> str:
-        return repr(await get_context().get_state("oracle_id"))
+        try:
+            return await require_oracle_id(get_context())
+        except RuntimeError:
+            return "no identity"
 
     wired_server.resource("state://oracle-id")(probe_oracle_id)
 
@@ -209,7 +227,7 @@ async def test_oracle_identity_does_not_outlive_its_tool_call(
     assert isinstance(contents, list)
     [content] = contents
     assert isinstance(content, TextResourceContents)
-    assert content.text == "None"
+    assert content.text == "no identity"
 
 
 @pytest.mark.parametrize("sub", ["_local", "_transfer"])
@@ -230,6 +248,59 @@ async def test_synthetic_named_sub_never_reaches_a_synthetic_oracle(
     oracle_id = mock_orchestrator.consult.call_args.kwargs["oracle_id"]
     assert oracle_id == oracle_id_for(iss=ISS, sub=sub)
     assert not oracle_id.startswith("_")
+
+
+@pytest.fixture()
+def oidc_server(settings: LoreSettings, mock_orchestrator: AsyncMock) -> FastMCP[Orchestrator]:
+    """A server with OIDC configured, its proxy built offline."""
+    with offline_discovery():
+        return create_server(
+            settings=with_oidc(settings),
+            system=partial(noop_system, mock_orchestrator),
+            storage=MemoryStore(),
+        )
+
+
+async def test_tokenless_call_on_an_oidc_server_is_refused(
+    oidc_server: FastMCP[Orchestrator], mock_orchestrator: AsyncMock
+) -> None:
+    """With OIDC on, no token is not the local oracle: ``_local`` belongs to
+    servers that run without auth. fastmcp's HTTP auth turns a tokenless
+    request away before the middleware; the in-memory transport has no such
+    gate, so it stands in for any path that gets past it."""
+    with pytest.raises(ToolError) as exc_info:
+        await call_tool(oidc_server, "consult", {"question": "who am I?"})
+    assert str(exc_info.value) == UNAUTHENTICATED
+    mock_orchestrator.consult.assert_not_called()
+
+
+async def test_tokenless_rejection_on_an_oidc_server_is_logged(
+    oidc_server: FastMCP[Orchestrator],
+) -> None:
+    with structlog.testing.capture_logs() as cap, pytest.raises(ToolError):
+        await call_tool(oidc_server, "consult", {"question": "who am I?"})
+    assert [e for e in cap if e["event"] == "auth.rejected"] == [
+        {"event": "auth.rejected", "log_level": "warning", "tool": "consult", "token": "missing"}
+    ]
+
+
+async def test_tool_call_without_a_request_context_is_refused() -> None:
+    """fastmcp types the middleware's ``Context`` as optional. With none there
+    is nowhere to stash the identity, so the call stops at the gate with a
+    constant message. Real objects throughout: no server produces this state,
+    so the middleware is called directly."""
+    reached: list[MiddlewareContext[mt.CallToolRequestParams]] = []
+
+    async def call_next(context: MiddlewareContext[mt.CallToolRequestParams]) -> ToolResult:
+        reached.append(context)
+        return ToolResult(content=[])
+
+    context = MiddlewareContext(message=mt.CallToolRequestParams(name="consult"))
+
+    with pytest.raises(ToolError) as exc_info:
+        await OracleIdentityMiddleware(authenticated=False).on_call_tool(context, call_next)
+    assert str(exc_info.value) == NO_CONTEXT
+    assert reached == []
 
 
 @pytest.fixture(scope="module")
