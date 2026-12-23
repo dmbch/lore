@@ -52,8 +52,8 @@ def register_consult_tool(
     ) -> ConsultLoreResponse:
         # trace_id of the active span gives one ID across the APM trace and the
         # ledger row: the same value the structlog processor already injects into
-        # every log event, so we add no extra log-line bytes. Ledger + trace
-        # identity, no longer client-facing. Bare runs (no SDK TracerProvider)
+        # every log event, so we add no extra log-line bytes. Ledger and trace
+        # identity, never client-facing. Bare runs (no SDK TracerProvider)
         # produce a non-recording span with INVALID context; fall back to a uuid4
         # hex so the PK is still well-formed.
         span_ctx = otel_trace.get_current_span().get_span_context()

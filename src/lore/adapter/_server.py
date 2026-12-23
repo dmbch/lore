@@ -57,16 +57,13 @@ def create_server(
 
     ``storage`` is the durable key-value store behind fastmcp's
     operational state, composed by the composition root under the same
-    inversion as ``health_probe``. The adapter assigns it to both fastmcp
-    slots, collections keeping the lanes isolated: bare as the
-    ``session_state_store`` (the session API and ``ctx.get_state`` /
-    ``set_state``: operational app state, not credentials, serving every topology), and
-    Fernet-wrapped into OIDC auth's ``client_storage`` (client
-    registrations, upstream tokens), keyed off the adapter's own OIDC
-    settings, so no key derivation is spent on a server without auth and
-    the composition root never touches the secret. When ``None``,
-    fastmcp's defaults apply: process memory for session state, a local
-    file store for OAuth state.
+    inversion as ``health_probe``. It serves both fastmcp slots, collections
+    keeping the lanes isolated: bare as the ``session_state_store`` (the
+    session API and ``ctx.get_state`` / ``set_state``: operational app state,
+    not credentials, in every topology), and through ``build_auth`` as OIDC
+    ``client_storage`` (client registrations, upstream tokens), encrypted
+    there. When ``None``, fastmcp's defaults apply: process memory for
+    session state, a local file store for OAuth state.
     """
 
     contract = load_server_contract(settings.prompts.contract)
@@ -80,8 +77,8 @@ def create_server(
         auth=auth,
         session_state_store=storage,
         # Hardcoded posture, deliberately overriding the FASTMCP_* env default:
-        # every unhandled exception scrubs to a uniform client message. Pinned by
-        # the leak test.
+        # every unhandled exception in a tool scrubs to a uniform client
+        # message. Pinned by test_consult_masks_internal_errors.
         mask_error_details=True,
     )
 
