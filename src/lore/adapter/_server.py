@@ -92,6 +92,6 @@ def create_server(
 
     # Identity is cross-cutting: every tool call resolves its oracle here,
     # never in a tool body.
-    server.add_middleware(OracleIdentityMiddleware())
+    server.add_middleware(OracleIdentityMiddleware(authenticated=auth is not None))
 
     return server
