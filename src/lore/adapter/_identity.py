@@ -39,6 +39,15 @@ def _usable(claim: object) -> TypeGuard[str]:
     return isinstance(claim, str) and bool(claim)
 
 
+def _defect(unusable_claim: object) -> str:
+    """Say what is wrong with an unusable claim without quoting it."""
+    if unusable_claim is None:
+        return "missing"
+    if isinstance(unusable_claim, str):
+        return "empty"
+    return type(unusable_claim).__name__
+
+
 class OracleIdentityMiddleware(Middleware):
     """Resolve the calling oracle's identity before any tool body runs.
 
@@ -66,13 +75,14 @@ class OracleIdentityMiddleware(Middleware):
                 # A raise here propagates before fastmcp's log arms, so this
                 # warning is the only server-side record of the rejection.
                 # The wire carries the constant; the log keeps the diagnostic:
-                # the unusable claims only, since a usable sub may be an email.
-                unusable = {
-                    name: repr(claim)
+                # what is wrong with each unusable claim, never a value, since
+                # any sub is the IdP's name for someone.
+                defects = {
+                    name: _defect(claim)
                     for name, claim in (("iss", iss), ("sub", sub))
                     if not _usable(claim)
                 }
-                log.warning("auth.rejected", tool=context.message.name, **unusable)
+                log.warning("auth.rejected", tool=context.message.name, **defects)
                 raise ToolError(_AUTH_FAILED)
             oracle_id = oracle_id_for(iss=iss, sub=sub)
         # fastmcp types fastmcp_context as Context | None. With no Context
