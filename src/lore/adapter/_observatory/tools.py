@@ -14,7 +14,7 @@ Presentation stays out of this file. ``render.py`` owns the prefab app,
 keeping the tools thin and orchestrator-facing.
 """
 
-from typing import TYPE_CHECKING, Annotated, cast
+from typing import TYPE_CHECKING, Annotated
 
 from fastmcp import Context
 from fastmcp.apps import FastMCPApp
@@ -23,8 +23,8 @@ from pydantic import Field
 
 from lore.adapter._identity import require_oracle_id
 from lore.adapter._observatory.render import render_observatory
+from lore.adapter._system import require_orchestrator
 from lore.domain import ClaimList, ClaimWindow
-from lore.orchestrator import Orchestrator
 
 if TYPE_CHECKING:
     from lore.config import LoreSettings
@@ -59,7 +59,7 @@ def build_observatory(
         query: Annotated[str, Field(max_length=settings.limits.question)] = "",
     ) -> ClaimList:
         oracle_id = await require_oracle_id(ctx)
-        orchestrator = cast(Orchestrator, ctx.lifespan_context)
+        orchestrator = require_orchestrator(ctx)
         return await orchestrator.claims(oracle_id=oracle_id, since=since, query=query)
 
     async def observe(ctx: Context) -> PrefabApp:
@@ -69,7 +69,7 @@ def build_observatory(
         hosts render it; text-only clients see fastmcp's placeholder block.
         """
         oracle_id = await require_oracle_id(ctx)
-        orchestrator = cast(Orchestrator, ctx.lifespan_context)
+        orchestrator = require_orchestrator(ctx)
         opening = await orchestrator.claims(oracle_id=oracle_id, since=_DEFAULT_WINDOW)
         return render_observatory(opening, settings=settings, claims_tool=_CLAIMS_TOOL)
 

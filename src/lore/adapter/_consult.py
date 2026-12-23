@@ -1,6 +1,6 @@
 """The ``consult`` tool and the same-named Scribe persona prompt."""
 
-from typing import TYPE_CHECKING, Annotated, cast
+from typing import TYPE_CHECKING, Annotated
 from uuid import uuid4
 
 from fastmcp import Context, FastMCP
@@ -10,6 +10,7 @@ from pydantic import Field, ValidationError
 
 from lore.adapter._contract import CONSULT_TOOL, ServerContract
 from lore.adapter._identity import require_oracle_id
+from lore.adapter._system import require_orchestrator
 from lore.domain import ConsultLoreRequest, ConsultLoreResponse
 from lore.orchestrator import Orchestrator
 from lore.prompts import load_prompt
@@ -75,12 +76,10 @@ def register_consult_tool(
 
         oracle_id = await require_oracle_id(ctx)
 
-        # FastMCP types lifespan_context as dict[str, Any] but returns the
-        # lifespan-yielded value directly: our Orchestrator instance. Internal
-        # ValidationErrors are the orchestrator's to wrap (DomainInvariantError),
-        # so nothing raw-pydantic can reach fastmcp's echo arm from here.
-        orchestrator = cast("Orchestrator", ctx.lifespan_context)
-        return await orchestrator.consult(
+        # Internal ValidationErrors are the orchestrator's to wrap
+        # (DomainInvariantError), so nothing raw-pydantic can reach fastmcp's
+        # echo arm from here.
+        return await require_orchestrator(ctx).consult(
             oracle_id=oracle_id, request=request, correlation_id=correlation_id
         )
 

@@ -6,8 +6,8 @@ module and are wired here.
 
 import importlib.resources
 from base64 import b64encode
-from collections.abc import AsyncGenerator, Awaitable, Callable
-from contextlib import AbstractAsyncContextManager, asynccontextmanager
+from collections.abc import Awaitable, Callable
+from contextlib import AbstractAsyncContextManager
 from typing import TYPE_CHECKING
 
 from fastmcp import FastMCP
@@ -19,6 +19,7 @@ from lore.adapter._contract import load_server_contract
 from lore.adapter._health import register_healthchecks
 from lore.adapter._identity import OracleIdentityMiddleware
 from lore.adapter._observatory import build_observatory
+from lore.adapter._system import system_lifespan
 from lore.orchestrator import Orchestrator
 
 if TYPE_CHECKING:
@@ -68,11 +69,6 @@ def create_server(
     file store for OAuth state.
     """
 
-    @asynccontextmanager
-    async def lifespan(_server: FastMCP[Orchestrator]) -> AsyncGenerator[Orchestrator]:
-        async with system() as orchestrator:
-            yield orchestrator
-
     contract = load_server_contract(settings.prompts.contract)
     auth = build_auth(settings, storage=storage)
     server: FastMCP[Orchestrator] = FastMCP(
@@ -80,7 +76,7 @@ def create_server(
         version=settings.version,
         instructions=contract.instructions,
         icons=[Icon(src=settings.server.icon_url or _bundled_logo())],
-        lifespan=lifespan,
+        lifespan=system_lifespan(system),
         auth=auth,
         session_state_store=storage,
         # Hardcoded posture, deliberately overriding the FASTMCP_* env default:
