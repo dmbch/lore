@@ -1,16 +1,19 @@
 """Tests for lore.adapter._server: the assembled FastMCP server."""
 
 from collections.abc import Sequence
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
-from fastmcp import FastMCP
+from fastmcp import Context, FastMCP
+from fastmcp.server.auth.oidc_proxy import OIDCProxy
 from fastmcp.tools import Tool
+from key_value.aio.stores.memory import MemoryStore
+from key_value.aio.wrappers.encryption.fernet import FernetEncryptionWrapper
 
 from lore.adapter._contract import load_server_contract
 from lore.adapter._server import create_server
 from lore.config import LoreSettings
 from lore.orchestrator import Orchestrator
-from tests.adapter.conftest import noop_system
+from tests.adapter.conftest import call_tool, noop_system, offline_discovery, with_oidc
 
 
 def test_bundled_logo_returns_png_data_uri() -> None:
@@ -25,7 +28,7 @@ def test_bundled_logo_returns_png_data_uri() -> None:
     assert decoded[:8] == b"\x89PNG\r\n\x1a\n"  # PNG magic
 
 
-async def test_server_registers_tool_with_configured_name(
+async def test_server_registers_the_consult_tool(
     server: FastMCP[Orchestrator],
 ) -> None:
     tools = await _list_tools(server)
@@ -130,33 +133,51 @@ def test_create_server_falls_back_to_bundled_logo(settings: LoreSettings) -> Non
     assert server.icons[0].src == _bundled_logo()
 
 
-def test_server_with_oidc_configures_auth(settings: LoreSettings) -> None:
-    sentinel = MagicMock()
-    with patch("lore.adapter._server.build_auth", return_value=sentinel):
-        oidc_server = create_server(settings=settings, system=noop_system)
-    assert oidc_server.auth is sentinel
+def test_server_with_oidc_runs_the_oidc_proxy_as_its_auth(settings: LoreSettings) -> None:
+    with offline_discovery():
+        oidc_server = create_server(
+            settings=with_oidc(settings), system=noop_system, storage=MemoryStore()
+        )
+    assert isinstance(oidc_server.auth, OIDCProxy)
 
 
 def test_server_without_oidc_has_no_auth(server: FastMCP[Orchestrator]) -> None:
     assert server.auth is None
 
 
-def test_create_server_forwards_storage_to_build_auth(settings: LoreSettings) -> None:
-    storage = MagicMock()
-    with patch("lore.adapter._server.build_auth", return_value=None) as mock_build:
-        create_server(settings=settings, system=noop_system, storage=storage)
-    assert mock_build.call_args.kwargs["storage"] is storage
-
-
-def test_create_server_forwards_storage_to_fastmcp_session_state(
+def test_store_handed_to_create_server_reaches_oidc_client_storage_encrypted(
     settings: LoreSettings,
 ) -> None:
-    """The same injected store reaches FastMCP bare as its session-state
-    backend; collections keep it isolated from the encrypted OAuth lane.
+    store = MemoryStore()
+    with patch("lore.adapter._auth.OIDCProxy", autospec=True) as mock_proxy:
+        create_server(settings=with_oidc(settings), system=noop_system, storage=store)
+    forwarded = mock_proxy.call_args.kwargs["client_storage"]
+    assert isinstance(forwarded, FernetEncryptionWrapper)
+    assert forwarded.key_value is store
+
+
+async def test_store_handed_to_create_server_holds_session_state(
+    settings: LoreSettings,
+) -> None:
+    """The injected store is FastMCP's session-state backend: a tool that sets
+    state through its context leaves a value in it, in a collection of its own
+    (isolated from the encrypted OAuth lane).
     """
-    storage = MagicMock()
-    server = create_server(settings=settings, system=noop_system, storage=storage)
-    assert server._state_storage is storage  # pyright: ignore[reportPrivateUsage]
+    store = MemoryStore()
+    server = create_server(settings=settings, system=noop_system, storage=store)
+
+    @server.tool
+    async def probe(ctx: Context) -> str:
+        await ctx.set_state("k", "v")
+        return "done"
+
+    assert await store.collections() == []
+
+    await call_tool(server, "probe", {})
+
+    collections = await store.collections()
+    assert len(collections) == 1
+    assert len(await store.keys(collection=collections[0])) == 1
 
 
 async def _list_tools(server: FastMCP[Orchestrator]) -> Sequence[Tool]:
