@@ -72,6 +72,21 @@ llm-spend.md also names.
 **Next.** Teach the guard that a command unsetting or emptying the key cannot
 reach the API, and add the recall tasks to the pattern.
 
+## An issuer change re-keys every oracle, unnoticed
+
+The oracle id hashes the token's `iss`. When the IdP's issuer string changes
+(a domain move, a realm rename), every oracle signs in under a second id:
+trust history orphans, and one person counts twice toward maturity. Nothing
+detects it.
+
+Flipping `[auth] verify_id_token` can do the same: the claims then come from
+the other token, and an IdP may put a different `sub` in its access token
+than in its id token. Open: which IdPs do.
+
+**Next.** Pin the discovery issuer at bootstrap, the way the health check
+pins the embedding model; the `verify_id_token` setting could sit beside it.
+Open: refuse to start on a change, or warn.
+
 ## Hydrogen: fast-role effort level
 
 The adoption kept `medium` without probing it. Open: whether it is the right
