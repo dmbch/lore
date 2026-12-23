@@ -154,26 +154,35 @@ async def test_synthetic_named_sub_resolves_outside_the_synthetic_namespace(sub:
     call_next.assert_awaited_once_with(context)
 
 
-async def test_rejection_logs_the_unusable_claim_and_nothing_else() -> None:
+@pytest.mark.parametrize(
+    ("claims", "defects"),
+    [
+        pytest.param({"sub": "oracle@example.com"}, {"iss": "missing"}, id="missing-iss"),
+        pytest.param({"iss": ISS, "sub": ""}, {"sub": "empty"}, id="empty-sub"),
+        pytest.param({"iss": ISS, "sub": 12345}, {"sub": "int"}, id="non-string-sub"),
+        pytest.param({}, {"iss": "missing", "sub": "missing"}, id="both-missing"),
+    ],
+)
+async def test_rejection_logs_what_is_wrong_with_a_claim_and_never_its_value(
+    claims: dict[str, object], defects: dict[str, str]
+) -> None:
     """A rejection raised here propagates before fastmcp's log arms fire, so
     the middleware's own warning is the only server-side trace of the probe.
-    The wire stays constant; the diagnostic lives in the log. A usable claim
-    stays out of it: a ``sub`` may be an email."""
+    The wire stays constant; the diagnostic lives in the log, and it names
+    the defect only: any ``sub``, usable or not, is the IdP's name for
+    someone."""
     context = _context()
     context.message.name = "consult"
     call_next = AsyncMock()
     with (
-        patch(
-            "lore.adapter._identity.get_access_token",
-            return_value=_token({"sub": "oracle@example.com"}),
-        ),
+        patch("lore.adapter._identity.get_access_token", return_value=_token(claims)),
         structlog.testing.capture_logs() as cap,
         pytest.raises(ToolError),
     ):
         await OracleIdentityMiddleware().on_call_tool(context, call_next)
     rejections = [e for e in cap if e["event"] == "auth.rejected"]
     assert rejections == [
-        {"event": "auth.rejected", "log_level": "warning", "tool": "consult", "iss": "None"}
+        {"event": "auth.rejected", "log_level": "warning", "tool": "consult", **defects}
     ]
 
 
