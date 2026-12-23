@@ -2,13 +2,14 @@
 
 import os
 from collections.abc import AsyncGenerator, Generator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, contextmanager
 from functools import partial
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastmcp import Client, FastMCP
+from fastmcp.server.auth.oidc_proxy import OIDCConfiguration
 from pydantic import SecretStr
 
 from lore.adapter import OidcConfig
@@ -37,19 +38,43 @@ def with_oidc(
     *,
     base_url: str | None = "https://lore.example.com",
     extra_authorize_params: dict[str, str] | None = None,
+    client_id: str = "test-client",
+    client_secret: SecretStr | None = None,
 ) -> LoreSettings:
     """Settings with the standard test OIDC credentials; ``base_url=None`` drops the pairing."""
     return settings.model_copy(
         update={
             "oidc": OidcConfig(
                 discovery_url="https://auth.example.com/.well-known/openid-configuration",
-                client_id="test-client",
-                client_secret=SecretStr("test-secret"),
+                client_id=client_id,
+                client_secret=client_secret or SecretStr("test-secret"),
                 extra_authorize_params=extra_authorize_params or {},
             ),
             "base_url": base_url,
         }
     )
+
+
+@contextmanager
+def offline_discovery(*, issuer: str = ISS) -> Generator[None]:
+    """Replace the OIDC discovery fetch, so a real ``OIDCProxy`` builds without a network.
+
+    Pass ``storage=MemoryStore()`` when building one: with no storage the
+    proxy creates its default file store on disk.
+    """
+    discovery = OIDCConfiguration.model_validate(
+        {
+            "issuer": issuer,
+            "authorization_endpoint": "https://idp.example.com/authorize",
+            "token_endpoint": "https://idp.example.com/token",
+            "jwks_uri": "https://idp.example.com/jwks",
+            "response_types_supported": ["code"],
+            "subject_types_supported": ["public"],
+            "id_token_signing_alg_values_supported": ["RS256"],
+        }
+    )
+    with patch.object(OIDCConfiguration, "get_oidc_configuration", return_value=discovery):
+        yield
 
 
 @pytest.fixture()

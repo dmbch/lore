@@ -53,7 +53,7 @@ async def test_read_call_delegates_to_orchestrator(
     assert isinstance(request, ConsultLoreRequest)
     assert request.question == "what is lore?"
     assert request.hypothesis is None
-    assert result is not None
+    assert result.structured_content == {"answer": "the answer"}
 
 
 async def test_write_call_delegates_to_orchestrator(
@@ -79,7 +79,7 @@ async def test_write_call_delegates_to_orchestrator(
     assert request.confidence == 0.8
     assert request.context == "investigating outage"
     assert request.reasoning == "logs show OOM"
-    assert result is not None
+    assert result.structured_content == {"answer": "the answer"}
 
 
 async def test_correlation_id_distinct_per_consult(
@@ -241,13 +241,6 @@ async def test_question_exceeds_max_length_rejected_before_orchestrator(
     with pytest.raises(ToolError):
         await call_tool(wired_server, "consult", {"question": "x" * 1_000_000})
     mock_orchestrator.consult.assert_not_called()
-
-
-async def test_question_only_reaches_orchestrator(
-    wired_server: FastMCP[Orchestrator], mock_orchestrator: AsyncMock
-) -> None:
-    await call_tool(wired_server, "consult", {"question": "what?"})
-    mock_orchestrator.consult.assert_called_once()
 
 
 async def test_hypothesis_with_zero_confidence_reaches_orchestrator(

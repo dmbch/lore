@@ -20,6 +20,7 @@ from collections.abc import Awaitable, Callable
 
 from fastmcp import FastMCP
 from starlette.testclient import TestClient
+from structlog.testing import capture_logs
 
 from lore.adapter._server import create_server
 from lore.config import LoreSettings
@@ -85,12 +86,23 @@ def test_ready_fails_closed_when_no_probe_configured(settings: LoreSettings) -> 
 
 
 def test_ready_returns_503_when_probe_raises_storage_error(settings: LoreSettings) -> None:
-    """`/ready` translates `StorageError` to a 503: load balancers pull the pod."""
+    """`/ready` translates `StorageError` to a 503: load balancers pull the pod.
+
+    The body never echoes the underlying error message: DSN host:port,
+    constraint names, and other operator-only diagnostics stay off the wire,
+    same scrub posture as the consult tool. Full-body equality enforces that
+    more tightly than substring assertions on a sampled message. The message
+    survives in the operator-facing log instead.
+    """
     client = _client(_server(settings, health_probe=_failing_probe))
-    response = client.get("/ready")
+    with capture_logs() as logs:
+        response = client.get("/ready")
     assert response.status_code == 503
-    # Full-body equality: the contract is exactly this payload, not "contains some token".
     assert response.json() == {"status": "unavailable"}
+    events = [event for event in logs if event["event"] == "ready.unavailable"]
+    assert len(events) == 1
+    assert events[0]["log_level"] == "warning"
+    assert events[0]["error_message"] == "connection refused at 10.0.0.1:5432"
 
 
 def test_ready_returns_503_when_probe_raises_unexpected_exception(
@@ -100,23 +112,16 @@ def test_ready_returns_503_when_probe_raises_unexpected_exception(
 
     The wire posture must stay uniform whether the failure was anticipated
     (StorageError → "unavailable") or surprising (RuntimeError from a bug
-    in the probe closure). The full traceback lives in structlog under
+    in the probe closure). The diagnostic lives in structlog under
     ``ready.error.internal``.
     """
     client = _client(_server(settings, health_probe=_crashing_probe))
-    response = client.get("/ready")
+    with capture_logs() as logs:
+        response = client.get("/ready")
     assert response.status_code == 503
     assert response.json() == {"status": "unavailable"}
-
-
-def test_ready_503_does_not_leak_storage_error_message(settings: LoreSettings) -> None:
-    """The 503 body never echoes the underlying error message back to the client.
-
-    DSN host:port, constraint names, and other operator-only diagnostics
-    must stay out of the wire payload, same scrub posture as the consult
-    tool. Operators read them from structlog. Full-body equality enforces
-    the contract more tightly than substring assertions on a sampled message.
-    """
-    client = _client(_server(settings, health_probe=_failing_probe))
-    response = client.get("/ready")
-    assert response.json() == {"status": "unavailable"}
+    events = [event for event in logs if event["event"] == "ready.error.internal"]
+    assert len(events) == 1
+    assert events[0]["log_level"] == "error"
+    assert events[0]["error_class"] == "RuntimeError"
+    assert events[0]["error_message"] == "unexpected probe bug: division by zero in pool.session"

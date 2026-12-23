@@ -84,11 +84,10 @@ def test_load_server_contract_rejects_missing_consult_tool(tmp_path: Path) -> No
 
 
 def test_load_server_contract_rejects_missing_observe_tool(tmp_path: Path) -> None:
-    text = (
-        f"# Lore\n## instructions\ni\n## tools\n### consult\n"
-        f"#### description\nd\n{_fields_block(_FIELDS)}"
-    )
-    with pytest.raises(ValueError, match="observe"):
+    observe_section = "### observe\n#### description\nobserve description\n"
+    text = _valid().replace(observe_section, "")
+    assert text != _valid()
+    with pytest.raises(ValueError, match=r"tools\.observe\b"):
         load_server_contract(_write(tmp_path, text))
 
 
