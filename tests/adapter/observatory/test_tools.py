@@ -30,8 +30,8 @@ from fastmcp.exceptions import ToolError
 from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
 from fastmcp.tools import ToolResult
 
-from lore.adapter._mcp import create_server
 from lore.adapter._observatory import build_observatory
+from lore.adapter._server import create_server
 from lore.config import LoreSettings, load_settings
 from lore.domain import ClaimList, ClaimRow, ClaimWindow, StorageError
 from lore.orchestrator import Orchestrator
@@ -313,7 +313,7 @@ async def test_claims_tool_receives_the_token_identity_through_the_server_stack(
     token.claims = {"iss": "https://idp.example.com", "sub": "oracle-42"}
 
     async with Client(server) as client:
-        with patch("lore.adapter._middleware.get_access_token", return_value=token):
+        with patch("lore.adapter._identity.get_access_token", return_value=token):
             await client.call_tool("_observe_claims", {"since": "month"})
 
     orchestrator.claims.assert_awaited_once_with(
