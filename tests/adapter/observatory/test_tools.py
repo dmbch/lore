@@ -14,36 +14,26 @@ Four contracts:
   to the uniform client message and logs the full diagnostic natively.
 """
 
-import os
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from datetime import date
 from functools import partial
-from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
-import mcp.types as mt
 import pytest
 from fastmcp import Client, FastMCP
 from fastmcp.apps import FastMCPApp
 from fastmcp.exceptions import ToolError
-from fastmcp.server.middleware import CallNext, Middleware, MiddlewareContext
-from fastmcp.tools import ToolResult
+from fastmcp.server.auth import AccessToken
 
 from lore.adapter._contract import ServerContract, load_server_contract
+from lore.adapter._identity import OracleIdentityMiddleware
 from lore.adapter._observatory import build_observatory
 from lore.adapter._server import create_server
-from lore.config import LoreSettings, load_settings
-from lore.domain import ClaimList, ClaimRow, ClaimWindow, StorageError
+from lore.config import LoreSettings
+from lore.domain import LOCAL_ORACLE, ClaimList, ClaimRow, ClaimWindow, StorageError
 from lore.orchestrator import Orchestrator
-
-_COMPLETE_TOML = Path(__file__).parents[2] / "fixtures" / "lore_complete.toml"
-
-
-@pytest.fixture()
-def settings() -> LoreSettings:
-    with patch.dict(os.environ, {"DATABASE_URL": "sqlite:///:memory:"}, clear=True):
-        return load_settings(toml_path=_COMPLETE_TOML)
+from tests.adapter.conftest import ISS, noop_system
 
 
 def _contract(settings: LoreSettings) -> ServerContract:
@@ -85,23 +75,6 @@ async def test_observe_tool_description_addresses_the_model(settings: LoreSettin
     assert observe.description == _contract(settings).tools.observe.description
 
 
-class _StashOracle(Middleware):
-    """Stand-in for ``OracleIdentityMiddleware``: a fixed identity in request state."""
-
-    def __init__(self, oracle_id: str) -> None:
-        self._oracle_id = oracle_id
-
-    # Library-imposed hook signature: positional context and call_next.
-    async def on_call_tool(
-        self,
-        context: MiddlewareContext[mt.CallToolRequestParams],
-        call_next: CallNext[mt.CallToolRequestParams, ToolResult],
-    ) -> ToolResult:
-        assert context.fastmcp_context is not None
-        await context.fastmcp_context.set_state("oracle_id", self._oracle_id, serializable=False)
-        return await call_next(context)
-
-
 def _echoing_orchestrator(*, rows: list[ClaimRow] | None = None) -> AsyncMock:
     """An orchestrator whose claim list echoes the request, as the real one does."""
 
@@ -113,16 +86,20 @@ def _echoing_orchestrator(*, rows: list[ClaimRow] | None = None) -> AsyncMock:
     return orchestrator
 
 
-def _claims_server(
-    orchestrator: AsyncMock, *, settings: LoreSettings, oracle_id: str = "oracle-7"
-) -> FastMCP[object]:
+def _claims_server(orchestrator: AsyncMock, *, settings: LoreSettings) -> FastMCP[object]:
+    """The observatory on a bare server behind the real identity middleware.
+
+    No auth and no token, so every caller is the local oracle; a token's
+    identity is pinned through the composed server at the end of the file.
+    """
+
     @asynccontextmanager
     async def lifespan(_server: FastMCP[object]) -> AsyncGenerator[object]:
         yield orchestrator
 
     server: FastMCP[object] = FastMCP("test", lifespan=lifespan, mask_error_details=True)
     server.add_provider(_app(settings))
-    server.add_middleware(_StashOracle(oracle_id))
+    server.add_middleware(OracleIdentityMiddleware(authenticated=False))
     return server
 
 
@@ -133,12 +110,10 @@ async def test_observe_opens_on_the_default_window_for_the_calling_oracle(
     window is the default, and the app opens holding that answer."""
     orchestrator = _echoing_orchestrator(rows=[_row("the tide turns at noon")])
 
-    async with Client(
-        _claims_server(orchestrator, settings=settings, oracle_id="oracle-7")
-    ) as client:
+    async with Client(_claims_server(orchestrator, settings=settings)) as client:
         result = await client.call_tool("observe", {})
 
-    orchestrator.claims.assert_awaited_once_with(oracle_id="oracle-7", since=ClaimWindow.MONTH)
+    orchestrator.claims.assert_awaited_once_with(oracle_id=LOCAL_ORACLE, since=ClaimWindow.MONTH)
     opening = ClaimList(
         since=ClaimWindow.MONTH, query="", rows=[_row("the tide turns at noon")], capped=False
     ).model_dump(mode="json")
@@ -202,13 +177,11 @@ async def test_claims_tool_answers_for_the_calling_oracle(settings: LoreSettings
     asks for the caller's view of the window and query the UI sent."""
     orchestrator = _echoing_orchestrator()
 
-    async with Client(
-        _claims_server(orchestrator, settings=settings, oracle_id="oracle-7")
-    ) as client:
+    async with Client(_claims_server(orchestrator, settings=settings)) as client:
         await client.call_tool("_observe_claims", {"since": "week", "query": "tides"})
 
     orchestrator.claims.assert_awaited_once_with(
-        oracle_id="oracle-7", since=ClaimWindow.WEEK, query="tides"
+        oracle_id=LOCAL_ORACLE, since=ClaimWindow.WEEK, query="tides"
     )
 
 
@@ -292,11 +265,6 @@ async def test_claims_tool_rejects_an_unknown_window(settings: LoreSettings) -> 
     orchestrator.claims.assert_not_awaited()
 
 
-@asynccontextmanager
-async def _system(orchestrator: Orchestrator) -> AsyncGenerator[Orchestrator]:
-    yield orchestrator
-
-
 async def test_claims_tool_receives_the_token_identity_through_the_server_stack(
     settings: LoreSettings,
 ) -> None:
@@ -304,9 +272,9 @@ async def test_claims_tool_receives_the_token_identity_through_the_server_stack(
     the composed server, the id derived from the token's ``iss`` and ``sub``
     is the oracle the list is for."""
     orchestrator = _echoing_orchestrator()
-    server = create_server(settings=settings, system=partial(_system, orchestrator))
-    token = MagicMock()
-    token.claims = {"iss": "https://idp.example.com", "sub": "oracle-42"}
+    server = create_server(settings=settings, system=partial(noop_system, orchestrator))
+    claims = {"iss": ISS, "sub": "oracle-42"}
+    token = AccessToken(token="t", client_id="c", scopes=[], claims=claims)  # noqa: S106 - inert test value
 
     async with Client(server) as client:
         with patch("lore.adapter._identity.get_access_token", return_value=token):
