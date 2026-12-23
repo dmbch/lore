@@ -1,4 +1,4 @@
-"""Tests for the ``/health`` and ``/ready`` HTTP routes.
+"""Tests for lore.adapter._health: the ``/health`` and ``/ready`` HTTP routes.
 
 The two routes serve different probe semantics:
 
@@ -16,39 +16,16 @@ adapter; this keeps the adapter layer free of repository imports. When
 composition that forgot the probe must not vouch for readiness.
 """
 
-import os
-from collections.abc import AsyncGenerator, Awaitable, Callable, Generator
-from contextlib import asynccontextmanager
-from pathlib import Path
-from unittest.mock import MagicMock, patch
+from collections.abc import Awaitable, Callable
 
-import pytest
 from fastmcp import FastMCP
 from starlette.testclient import TestClient
 
-from lore.adapter._mcp import create_server
-from lore.config import LoreSettings, load_settings
+from lore.adapter._server import create_server
+from lore.config import LoreSettings
 from lore.domain import StorageError
 from lore.orchestrator import Orchestrator
-
-_COMPLETE_TOML = Path(__file__).parents[1] / "fixtures" / "lore_complete.toml"
-
-
-@asynccontextmanager
-async def _noop_system() -> AsyncGenerator[Orchestrator]:
-    yield MagicMock(spec=Orchestrator)
-
-
-@pytest.fixture()
-def bootstrap_env() -> Generator[None]:
-    env = {"DATABASE_URL": "sqlite:///:memory:"}
-    with patch.dict(os.environ, env, clear=True):
-        yield
-
-
-@pytest.fixture()
-def settings(bootstrap_env: None) -> LoreSettings:
-    return load_settings(toml_path=_COMPLETE_TOML)
+from tests.adapter.conftest import noop_system
 
 
 async def _ok_probe() -> None:
@@ -72,7 +49,7 @@ async def _crashing_probe() -> None:
 def _server(
     settings: LoreSettings, *, health_probe: Callable[[], Awaitable[None]] | None = None
 ) -> FastMCP[Orchestrator]:
-    return create_server(settings=settings, system=_noop_system, health_probe=health_probe)
+    return create_server(settings=settings, system=noop_system, health_probe=health_probe)
 
 
 def _client(server: FastMCP[Orchestrator]) -> TestClient:

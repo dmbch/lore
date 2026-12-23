@@ -6,7 +6,7 @@ reads the pool through a mutable ``PoolCell`` that the lifespan fills.
 SQLite-only on purpose: the repository layer underneath is already
 two-backend tested in ``tests/repositories/test_cache.py``. The store is
 deliberately bare; the Fernet wrapping of the OAuth lane is adapter-owned
-and tested in ``tests/adapter/test_oauth_storage.py``.
+and tested in ``tests/adapter/test_auth.py``.
 """
 
 import sqlite3
